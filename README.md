@@ -108,10 +108,25 @@ ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 * You need kotlinx serialization which requires a build plugin.
   * https://github.com/Kotlin/kotlinx.serialization
 
-## Demo project
+## Demos
 
-Check out the demo project in the `demo` directory for more examples on how to use `Ktoon`.
-[demo/README.md](demo/README.md)
+| Demo | Run from the project root |
+|---|---|
+| [JVM](demo/) | `./gradlew :demo:run` |
+| [Multiplatform](demo-kmp/) (JVM) | `./gradlew :demo-kmp:jvmRun` |
+| [Multiplatform](demo-kmp/) (Node.js) | `./gradlew :demo-kmp:jsNodeDevelopmentRun` |
+
+Both demos print JSON and the same TOON output.
+
+```text
+name: Tech Corp
+employees[5]{id,name,role}:
+  1,Alice,admin
+  2,Bob,user
+  3,Charlie,user
+  4,Dana,user
+  5,Eve,guest
+```
 
 ## Development
 See the [development guide](DEV.md) for how to do development.
