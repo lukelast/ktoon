@@ -69,6 +69,28 @@ class IssueDecodeTest {
     }
 
     @Test
+    fun `lenient objects accept over-indented hyphen keys like ordinary keys`() {
+        for (prefix in listOf("", "  a: 0\n", "  a: 0\n\n")) {
+            val input = "outer:\n${prefix}    - key: 1"
+            val quoted = "outer:\n${prefix}    \"- key\": 1"
+            assertEquals(lenient.decodeToonToJson(quoted), lenient.decodeToonToJson(input))
+            assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+        }
+    }
+
+    @Test
+    fun `blank lines preserve over-indented key and header shaped rows in lenient tables`() {
+        for (cell in listOf("y: z", "y[1]: z")) {
+            val expected = Json.parseToJsonElement("""[{"a":1,"b":"x"},{"a":2,"b":"$cell"}]""")
+            for (separator in listOf("\n", "\n\n")) {
+                val input = "[2]{a,b}:\n  1,x${separator}    2,$cell"
+                assertEquals(expected, lenient.decodeToonToJson(input))
+                assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+            }
+        }
+    }
+
+    @Test
     fun `a misplaced list marker cannot overwrite a parent key`() {
         for (separator in listOf("\n", "\n\n")) {
             val input = "\"- b\": 0\nitems[1]:\n  - a: 1${separator}    - b: 2"
