@@ -45,30 +45,17 @@ internal class ToonDecoder(
     override fun currentToonValue(): ToonValue =
         rootValue ?: parser.readRoot().also { rootValue = it }
 
-    /** Decodes a serializable value using the given deserializer. */
-    override fun <T> decodeSerializableValue(deserializer: DeserializationStrategy<T>): T {
-        // Read root value if not already read
-        // Create appropriate decoder based on root value type
-        return when (val value = currentToonValue()) {
-            is ToonValue.Object -> {
-                if (deserializer.descriptor.kind == StructureKind.MAP) {
-                    ToonMapDecoder(value, serializersModule, config)
-                        .decodeSerializableValue(deserializer)
-                } else {
-                    ToonObjectDecoder(value, serializersModule, config)
-                        .decodeSerializableValue(deserializer)
-                }
-            }
-            is ToonValue.Array -> {
-                ToonArrayDecoder(value, serializersModule, config)
-                    .decodeSerializableValue(deserializer)
-            }
-            else -> {
-                // Primitive at root
-                ToonPrimitiveDecoder(value, serializersModule).decodeSerializableValue(deserializer)
-            }
+    override fun <T> decodeSerializableValue(deserializer: DeserializationStrategy<T>): T =
+        when (val value = currentToonValue()) {
+            // An inline or contextual serializer can wrap a map. Its actual structure is known
+            // only when it calls beginStructure with the underlying descriptor.
+            is ToonValue.Object,
+            is ToonValue.Array -> deserializer.deserialize(this)
+            else -> deserializer.deserialize(ToonPrimitiveDecoder(value, serializersModule))
         }
-    }
+
+    override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder =
+        createDecoderForStructure(descriptor, currentToonValue(), serializersModule, config, this)
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
         throw KtoonDecodingException("decodeElementIndex not supported at root level")
@@ -101,11 +88,10 @@ internal class ToonPrimitiveDecoder(
     }
 
     override fun decodeBoolean(): Boolean {
-        return when (value) {
-            is ToonValue.Boolean -> value.value
-            // §2/§4: only the lowercase literals are booleans. `toBoolean` would turn every other
-            // token into false, inventing a value the document never carried.
-            is ToonValue.String ->
+        return when {
+            value is ToonValue.Boolean -> value.value
+            // §4 keeps quoted values as strings. Only map keys are always textual.
+            value is ToonValue.String && isMapKey ->
                 value.value.toBooleanStrictOrNull()
                     ?: throw KtoonDecodingException("Cannot parse '${value.value}' as Boolean")
             else ->

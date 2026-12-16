@@ -57,99 +57,21 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
             return
         }
 
-        // Emit blank line token. Only indentation characters are blank here; other Unicode
-        // whitespace such as NBSP remains token content (§12).
-        if (line.all { it == ' ' || it == '\t' }) {
-            tokens.add(Token.BlankLine(currentLine))
-            return
-        }
-
-        // Count leading spaces for indentation
+        // Validate indentation before treating a whitespace-only line as blank (§12).
         val indent = countIndentation(line)
         // §12: only spaces and, in non-strict mode, leading indentation tabs are indentation.
         // Other Unicode whitespace (for example NBSP) is token content and must be preserved.
         val trimmed = line.trimStart(' ', '\t')
+        if (trimmed.isEmpty()) {
+            tokens.add(Token.BlankLine(currentLine))
+            return
+        }
 
-        // Check for dash (list-item marker). Trailing spaces are already stripped, so a hyphen
-        // followed only by spaces has become the bare marker "-" (§12).
+        // Only the enclosing scope can tell whether a hyphen starts a list item (§5.2).
         if (indent > 0 && (trimmed.startsWith("- ") || trimmed == "-")) {
             tokens.add(Token.Dash(trimmed, indent, currentLine))
-            val value = if (trimmed.length > 1) trimmed.substring(2).trimSpaces() else ""
-            if (value.isNotEmpty()) {
-                // §10 depth model: content on the hyphen line sits one level below the marker —
-                // the same column as the item's continuation lines, which is the hyphen column
-                // plus 2 only when indentSize is 2.
-                tokenizeLineContent(value, indent + config.indentSize)
-            }
-            return
-        }
-
-        tokenizeLineContent(trimmed, indent)
-    }
-
-    @Suppress("ReturnCount")
-    private fun tokenizeLineContent(content: String, indent: Int) {
-        // §4/§9.1: the literal token [] (root, object-field, and list-item positions) is a value,
-        // never a header candidate.
-        if (content == "[]") {
-            tokens.add(Token.Value(content, indent, currentLine))
-            return
-        }
-
-        val colonIndex = findUnquoted(content, ':')
-        val bracketStart = findUnquoted(content, '[')
-
-        // §5.2: a line whose first unquoted colon precedes its first unquoted '[' is never a
-        // header, and a line without any unquoted colon cannot be one either (a header requires
-        // its terminating colon), so e.g. the row line `1,[]` is not a header candidate. Note the
-        // keyed marker `[N:]` puts a colon inside the bracket segment, so header detection must
-        // run on the full line, not on a split-at-first-colon key part.
-        var headerError: String? = null
-        if (bracketStart != -1 && colonIndex != -1 && bracketStart < colonIndex) {
-            when (val header = parseHeader(content, bracketStart)) {
-                is HeaderParse.Match -> {
-                    tokens.add(
-                        Token.Header(
-                            key = header.key,
-                            lengthText = header.lengthText,
-                            fields = header.fields,
-                            delimiter = header.delimiter,
-                            keyed = header.keyed,
-                            rawContent = content,
-                            indent = indent,
-                            line = currentLine,
-                        )
-                    )
-                    val valuePart = content.substring(header.colonIndex + 1).trimSpaces()
-                    if (valuePart.isNotEmpty()) {
-                        tokens.add(Token.InlineArrayValue(valuePart, currentLine))
-                    }
-                    return
-                }
-                is HeaderParse.Malformed -> {
-                    // §6/§14.2: a header error, but only where a header may stand. §9.3 and §9.5
-                    // are authoritative at row and entry depth, where the same text is a row, so
-                    // the reason travels with the fallthrough token and the reader raises it.
-                    headerError = header.reason
-                }
-                is HeaderParse.NotAHeader -> {
-                    // Not header-shaped at all (e.g. no closing bracket): key-value in both modes.
-                }
-            }
-        }
-
-        if (colonIndex == -1) {
-            // No colon - scalar or row line; the reader decides by context (§5.2)
-            tokens.add(Token.Value(content, indent, currentLine))
-            return
-        }
-
-        // Regular key-value pair, split at the first unquoted colon (§7.4)
-        val keyRaw = content.substring(0, colonIndex)
-        val valuePart = content.substring(colonIndex + 1).trimSpaces()
-        tokens.add(Token.Key(keyRaw.trimSpaces(), content, indent, currentLine, headerError))
-        if (valuePart.isNotEmpty()) {
-            tokens.add(Token.Value(valuePart, indent, currentLine))
+        } else {
+            tokens.add(ToonLineLexer(config, currentLine).classify(trimmed, indent))
         }
     }
 
@@ -176,6 +98,64 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
             }
         }
         return count
+    }
+}
+
+/** Classifies a line or the content after a list marker using the same header and key rules. */
+internal class ToonLineLexer(private val config: KtoonConfiguration, private val currentLine: Int) {
+    @Suppress("ReturnCount")
+    fun classify(content: String, indent: Int): Token {
+        // §4/§9.1: the literal token [] (root, object-field, and list-item positions) is a value,
+        // never a header candidate.
+        if (content == "[]") {
+            return Token.Value(content, indent, currentLine)
+        }
+
+        val colonIndex = findUnquoted(content, ':')
+        val bracketStart = findUnquoted(content, '[')
+
+        // §5.2: a line whose first unquoted colon precedes its first unquoted '[' is never a
+        // header, and a line without any unquoted colon cannot be one either (a header requires
+        // its terminating colon), so e.g. the row line `1,[]` is not a header candidate. Note the
+        // keyed marker `[N:]` puts a colon inside the bracket segment, so header detection must
+        // run on the full line, not on a split-at-first-colon key part.
+        var headerError: String? = null
+        if (bracketStart != -1 && colonIndex != -1 && bracketStart < colonIndex) {
+            when (val header = parseHeader(content, bracketStart)) {
+                is HeaderParse.Match -> {
+                    return Token.Header(
+                        key = header.key,
+                        lengthText = header.lengthText,
+                        fields = header.fields,
+                        delimiter = header.delimiter,
+                        keyed = header.keyed,
+                        rawContent = content,
+                        indent = indent,
+                        line = currentLine,
+                        inlineValue = content.substring(header.colonIndex + 1).trimSpaces(),
+                    )
+                }
+                is HeaderParse.Malformed -> {
+                    // §6/§14.2: a header error, but only where a header may stand. §9.3 and §9.5
+                    // are authoritative at row and entry depth, where the same text is a row, so
+                    // the reason travels with the fallthrough token and the reader raises it.
+                    headerError = header.reason
+                }
+                is HeaderParse.NotAHeader -> {
+                    // Not header-shaped at all (e.g. no closing bracket): key-value in both modes.
+                }
+            }
+        }
+
+        if (colonIndex == -1) {
+            // No colon - scalar or row line; the reader decides by context (§5.2)
+            return Token.Value(content, indent, currentLine)
+        }
+
+        // Regular key-value pair, split at the first unquoted colon (§7.4)
+        val keyRaw = content.substring(0, colonIndex)
+        val valuePart = content.substring(colonIndex + 1).trimSpaces()
+        return Token.Key(keyRaw.trimSpaces(), content, indent, currentLine, valuePart, headerError)
     }
 
     private sealed interface HeaderParse {
@@ -296,8 +276,7 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
             when {
                 escapeNext -> escapeNext = false
                 c == '\\' && inQuotes -> escapeNext = true
-                c == '"' && inQuotes -> inQuotes = false
-                c == '"' -> inQuotes = opensQuotedToken(str, i)
+                c == '"' -> inQuotes = !inQuotes
                 inQuotes -> {}
                 c == '{' -> depth++
                 c == '}' -> {
@@ -373,8 +352,7 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
                     escapeNext = true
                     current.append(c)
                 }
-                c == '"' && (inQuotes || current.isBlank()) -> {
-                    // Only a quote at the start of this field entry opens a quoted name (§7.4).
+                c == '"' -> {
                     inQuotes = !inQuotes
                     current.append(c)
                 }
@@ -447,6 +425,7 @@ internal sealed interface Token {
         val rawContent: String,
         val indent: Int,
         override val line: Int,
+        val inlineValue: String,
         val headerError: String? = null,
     ) : Token
 
@@ -481,19 +460,12 @@ internal sealed interface Token {
         val rawContent: String,
         val indent: Int,
         override val line: Int,
+        val inlineValue: String,
     ) : Token {
         fun isLength(actual: Int): Boolean {
             return lengthText.toIntOrNull() == actual
         }
     }
-
-    /**
-     * Inline array value (delimiter-separated values after array header).
-     *
-     * @property content The raw value content
-     * @property line Line number (1-based)
-     */
-    data class InlineArrayValue(val content: String, override val line: Int) : Token
 
     /**
      * Dash marker for a list-form array element.

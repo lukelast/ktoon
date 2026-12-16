@@ -90,6 +90,15 @@ class IssueLexerTest {
     }
 
     @Test
+    fun `tabs on otherwise blank lines are indentation in strict mode`() {
+        for (line in listOf("\t", "\t\t", "\t ", " \t")) {
+            val input = "a: one\n$line\nb: two"
+            assertFailsWith<KtoonParsingException> { strict.decodeToonToJson(input) }
+            assertEquals(TwoStrings("one", "two"), lenient.decodeFromString<TwoStrings>(input))
+        }
+    }
+
+    @Test
     fun `a tab used as indentation is still an error`() {
         assertFailsWith<KtoonException> { strict.decodeFromString<TwoStrings>("\ta: 1\nb: 2") }
         assertFailsWith<KtoonException> {
@@ -110,10 +119,17 @@ class IssueLexerTest {
     }
 
     @Test
+    fun `embedded quotes protect commas and braces in field names`() {
+        val input = "[1]{a\"b,c}\",d}:\n  1,2"
+        assertEquals(
+            listOf(mapOf("a\"b,c}\"" to 1, "d" to 2)),
+            strict.decodeFromString<List<Map<String, Int>>>(input),
+        )
+        assertFailsWith<KtoonException> { strict.decodeToonToJson("items[1]{a\"b,c}:\n  1,2") }
+    }
+
+    @Test
     fun `a quote after a non-active delimiter still opens a quoted token`() {
-        // A quote is token-initial after any delimiter character, not only the active one, so the
-        // colon in `x|"a:1",2` is quoted and the line is a row. Expected JSON is the strict-mode
-        // output of `npx @toon-format/cli@4.1.1`.
         val input = "[2]{a,b}:\n  1,Ada\n  x|\"a:1\",2"
         val expected = """[{"a":1,"b":"Ada"},{"a":"x|\"a:1\"","b":2}]"""
         assertEquals(Json.parseToJsonElement(expected), strict.decodeToonToJson(input))

@@ -121,7 +121,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     if (first.key.isEmpty()) {
                         // §5: keyless header at root — root array, or keyed tabular root object
                         lenientTrailingContent = true
-                        if (first.keyed) readKeyedObject() else readArray()
+                        if (first.keyed) readKeyedObject(first) else readArray(first)
                     } else {
                         readObject(baseIndent = 0)
                     }
@@ -179,8 +179,8 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** Reads an object (collection of key-value pairs). */
-    private fun readObject(baseIndent: Int): ToonValue.Object =
-        withNesting(nextTokenLine()) { readObjectFields(baseIndent) }
+    private fun readObject(baseIndent: Int, firstField: Token? = null): ToonValue.Object =
+        withNesting(nextTokenLine()) { readObjectFields(baseIndent, firstField) }
 
     @Suppress(
         "CyclomaticComplexMethod",
@@ -188,14 +188,24 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         "LoopWithTooManyJumpStatements",
         "ThrowsCount",
     )
-    private fun readObjectFields(baseIndent: Int): ToonValue.Object {
+    private fun readObjectFields(baseIndent: Int, firstField: Token?): ToonValue.Object {
         val properties = mutableMapOf<String, ToonValue>()
 
+        // A list item's first field shares its marker's line. A later marker ends the item.
+        val start = position
+        val listItem = firstField != null
         while (position < tokens.size) {
-            val token = peek()
+            val next = if (position == start && firstField != null) firstField else peek()
+            if (next is Token.Dash && (listItem || next.indent < baseIndent)) break
+            val token =
+                if (next is Token.Dash) {
+                    // §5.2: the marker belongs to the key. Reclassify the original line so the
+                    // header grammar sees the exact spacing, including in `- [2]: 1,2`.
+                    ToonLineLexer(config, next.line).classify(next.rawContent, next.indent)
+                } else next
 
             if (token is Token.BlankLine) {
-                if (!continuesObjectScope(baseIndent)) {
+                if (!continuesObjectScope(baseIndent, listItem)) {
                     // The blank belongs to an outer scope (e.g. between list items); leave it for
                     // the enclosing reader so §12 span checks can see it.
                     break
@@ -249,12 +259,14 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                             token.line,
                         )
                     }
-                    val arrayValue = if (token.keyed) readKeyedObject() else readArray()
+                    val arrayValue = if (token.keyed) readKeyedObject(token) else readArray(token)
                     val rawKey = token.key
                     val key = unquote(rawKey, token.line)
                     insertProperty(properties, key, arrayValue, token.line)
                 }
                 is Token.Value -> {
+                    // A scalar below this object's indentation may follow a completed root list.
+                    if (token.indent < baseIndent) break
                     // §5.2: a scalar line is valid only as a root primitive; anywhere else it is
                     // a structural error, in strict and non-strict mode alike.
                     throw KtoonParsingException(
@@ -263,7 +275,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     )
                 }
                 else -> {
-                    // Dash or other token belonging to an enclosing scope
+                    // End of object scope
                     break
                 }
             }
@@ -273,13 +285,15 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** True when the next non-blank token still belongs to an object scope at [baseIndent]. */
-    private fun continuesObjectScope(baseIndent: Int): Boolean {
+    private fun continuesObjectScope(baseIndent: Int, listItem: Boolean): Boolean {
         var p = position
         while (p < tokens.size && tokens[p] is Token.BlankLine) p++
         return p < tokens.size &&
             when (val token = tokens[p]) {
                 is Token.Key -> token.indent >= baseIndent
                 is Token.Header -> token.indent >= baseIndent
+                is Token.Value -> token.indent >= baseIndent
+                is Token.Dash -> !listItem && token.indent >= baseIndent
                 else -> false
             }
     }
@@ -303,15 +317,11 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     /** Reads the value following an object key token. */
     @Suppress("ReturnCount")
     private fun readValueForKey(keyToken: Token.Key): ToonValue {
-        // Inline value on the same line?
-        if (position < tokens.size) {
-            val next = peek()
-            if (next is Token.Value && next.line == keyToken.line) {
-                advance()
-                // §4: the literal token [] in object field position decodes as an empty array
-                if (next.content == "[]") return ToonValue.Array(emptyList())
-                return parsePrimitive(next.content, next.line)
-            }
+        val inline = keyToken.inlineValue
+        if (inline.isNotEmpty()) {
+            // §4: the literal token [] in object field position decodes as an empty array
+            if (inline == "[]") return ToonValue.Array(emptyList())
+            return parsePrimitive(inline, keyToken.line)
         }
 
         // §12: a blank run here belongs to the nested scope this key opens, so it may only be
@@ -323,15 +333,12 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
             return ToonValue.Object(emptyMap())
         }
 
-        val token = tokens[nextIndex]
-        if (token is Token.Value) {
-            // A value on a later line is a misplaced scalar (§5.2)
-            throw KtoonParsingException("Misplaced scalar line (missing colon?)", token.line)
-        }
+        // Leave a later scalar for readObjectFields to check against the object's indentation.
         val opensScope =
-            when (token) {
+            when (val token = tokens[nextIndex]) {
                 is Token.Key -> token.indent > keyToken.indent
                 is Token.Header -> token.indent > keyToken.indent
+                is Token.Dash -> token.indent > keyToken.indent
                 else -> false
             }
         if (!opensScope) return ToonValue.Object(emptyMap())
@@ -348,53 +355,28 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** Reads an array in any form (inline, tabular, or list). */
-    private fun readArray(): ToonValue.Array = withNesting(nextTokenLine()) { readArrayForm() }
-
-    private fun readArrayForm(): ToonValue.Array {
-        val header = consume<Token.Header>()
-
-        return when {
-            // Tabular form (has fields)
-            header.fields != null -> {
-                readTabularArray(header)
-            }
-            // Inline values on the header line
-            position < tokens.size && peek() is Token.InlineArrayValue -> {
-                readInlineArray(header)
-            }
-            // List form (dash markers)
-            else -> {
-                readListArray(header)
+    private fun readArray(header: Token.Header): ToonValue.Array =
+        withNesting(header.line) {
+            advance()
+            when {
+                header.fields != null -> readTabularArray(header)
+                header.inlineValue.isNotEmpty() -> readInlineArray(header)
+                else -> readListArray(header)
             }
         }
-    }
 
     /** Reads an inline array: `key[3]: val1,val2,val3` */
     private fun readInlineArray(header: Token.Header): ToonValue.Array {
-        val valueToken = consume<Token.InlineArrayValue>()
-
         // Split by delimiter (§12: tokens are trimmed of surrounding spaces, exactly U+0020)
         val values =
-            splitRespectingQuotes(valueToken.content, header.delimiter.char)
+            splitRespectingQuotes(header.inlineValue, header.delimiter.char)
                 .map { it.trimSpaces() }
-                .map { parsePrimitive(it, valueToken.line) }
+                .map { parsePrimitive(it, header.line) }
 
         // Validate array length in strict mode
         validateCount(header, values.size)
 
         return ToonValue.Array(values)
-    }
-
-    /** Computes the indentation at which a header's rows/items/entries appear. */
-    private fun contentIndent(header: Token.Header): Int {
-        // When a keyless header sits on a hyphen line (`- [N]: …`), its children are indented
-        // relative to the dash, not the synthetic header indent.
-        val previousToken = if (position >= 2) tokens[position - 2] else null
-        val isOnDashLine = previousToken is Token.Dash && previousToken.line == header.line
-        val baseIndent =
-            if (isOnDashLine && header.key.isEmpty()) header.indent - config.indentSize
-            else header.indent
-        return baseIndent + config.indentSize
     }
 
     /**
@@ -412,130 +394,66 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** Reads a tabular array: `key[2]{id,name}:\n 1,Ada\n 2,Bob` */
-    @Suppress(
-        "CyclomaticComplexMethod",
-        "LongMethod",
-        "LoopWithTooManyJumpStatements",
-        "NestedBlockDepth",
-    )
     private fun readTabularArray(header: Token.Header): ToonValue.Array {
         val fields = header.fields ?: throw KtoonParsingException("Missing field list", header.line)
         validateFieldNames(fields, header.line)
         val leafCount = leafFieldCount(fields)
-
         val elements = mutableListOf<ToonValue>()
-        val rowIndent = contentIndent(header)
-        val delimiter = header.delimiter.char
 
         pushHeaderSpan()
         try {
             while (position < tokens.size) {
-                when (val token = peek()) {
-                    is Token.BlankLine -> {
-                        if (
-                            tryConsumeBlanksInSpan(
-                                scopeContinues = { nextNonBlankIsRow(rowIndent, delimiter) },
-                                blankLine = token.line,
-                            )
-                        ) {
-                            continue
-                        }
-                        break
-                    }
-                    is Token.Value -> {
-                        validateRowIndent(token.indent, rowIndent, header.indent, token.line)
-                        advance()
-                        markHeaderSpanStarted()
-                        elements.add(
-                            parseRowObject(token.content, fields, leafCount, delimiter, token.line)
-                        )
-                    }
-                    is Token.Key -> {
-                        // §9.3 disambiguation: at row depth, delimiter before colon → row;
-                        // otherwise the rows end at this key-value line. A dedented line is
-                        // outside the scope regardless of its shape.
-                        val atRowIndent =
-                            if (config.strictMode) token.indent == rowIndent
-                            else token.indent > header.indent
-                        if (atRowIndent && isRowLine(token.rawContent, delimiter)) {
-                            advance()
-                            markHeaderSpanStarted()
-                            // Skip the paired value token from the same line
-                            if (position < tokens.size) {
-                                val paired = tokens[position]
-                                if (paired is Token.Value && paired.line == token.line) advance()
-                            }
-                            elements.add(
-                                parseRowObject(
-                                    token.rawContent,
-                                    fields,
-                                    leafCount,
-                                    delimiter,
-                                    token.line,
-                                )
-                            )
-                        } else {
-                            break
-                        }
-                    }
-                    is Token.Dash -> {
-                        // §5.2: a leading hyphen has no structural meaning outside a list scope,
-                        // so at row depth `- x` is a row whose first cell starts with a hyphen.
-                        if (token.indent != rowIndent || !isRowLine(token.rawContent, delimiter)) {
-                            break
-                        }
-                        advance()
-                        markHeaderSpanStarted()
-                        skipTokensOnLine(token.line)
-                        elements.add(
-                            parseRowObject(
-                                token.rawContent,
-                                fields,
-                                leafCount,
-                                delimiter,
-                                token.line,
-                            )
-                        )
-                    }
-                    is Token.Header -> {
-                        // §5.2: within a tabular scope the §9.3 rule is authoritative, so a
-                        // header-shaped line whose first unquoted delimiter precedes its first
-                        // unquoted colon is still a row (e.g. `1,foo[2]: x`).
-                        val atRowIndent =
-                            if (config.strictMode) token.indent == rowIndent
-                            else token.indent > header.indent
-                        if (atRowIndent && isRowLine(token.rawContent, delimiter)) {
-                            advance()
-                            markHeaderSpanStarted()
-                            if (position < tokens.size) {
-                                val paired = tokens[position]
-                                if (paired is Token.InlineArrayValue && paired.line == token.line) {
-                                    advance()
-                                }
-                            }
-                            elements.add(
-                                parseRowObject(
-                                    token.rawContent,
-                                    fields,
-                                    leafCount,
-                                    delimiter,
-                                    token.line,
-                                )
-                            )
-                        } else {
-                            break
-                        }
-                    }
-                    else -> break
-                }
+                // Leave blanks for the enclosing scope unless the next line is a row.
+                val rowIndex = indexOfNextNonBlank()
+                val token = tokens.getOrNull(rowIndex)
+                val content = token?.let { rowContent(it, header) } ?: break
+                if (rowIndex != position) consumeBlanksInContinuingScope(peek().line)
+                advance()
+                markHeaderSpanStarted()
+                elements.add(
+                    parseRowObject(content, fields, leafCount, header.delimiter.char, token.line)
+                )
             }
         } finally {
             popHeaderSpan()
         }
 
         validateCount(header, elements.size)
-
         return ToonValue.Array(elements)
+    }
+
+    /** Returns the row text, or null when the line belongs to the enclosing scope. */
+    private fun rowContent(token: Token, header: Token.Header): String? {
+        val rowIndent = header.indent + config.indentSize
+        fun atRowDepth(indent: Int): Boolean =
+            if (config.strictMode) indent == rowIndent else indent > header.indent
+
+        return when (token) {
+            is Token.Value -> {
+                if (token.indent <= header.indent) return null
+                if (!atRowDepth(token.indent)) {
+                    throw KtoonValidationException(
+                        "Invalid row indentation: expected $rowIndent, got ${token.indent}",
+                        token.line,
+                    )
+                }
+                token.content
+            }
+            // §9.3: a delimiter before the colon makes even a key or header a row.
+            is Token.Key ->
+                token.rawContent.takeIf {
+                    atRowDepth(token.indent) && isRowLine(it, header.delimiter.char)
+                }
+            is Token.Header ->
+                token.rawContent.takeIf {
+                    atRowDepth(token.indent) && isRowLine(it, header.delimiter.char)
+                }
+            is Token.Dash ->
+                token.rawContent.takeIf {
+                    token.indent == rowIndent && isRowLine(it, header.delimiter.char)
+                }
+            is Token.BlankLine -> null
+        }
     }
 
     /**
@@ -547,40 +465,6 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         if (colonPos == -1) return true
         val delimPos = findUnquoted(rawContent, delimiter)
         return delimPos != -1 && delimPos < colonPos
-    }
-
-    /** True when the next non-blank token is another row of this tabular scope. */
-    private fun nextNonBlankIsRow(rowIndent: Int, delimiter: Char): Boolean {
-        var p = position
-        while (p < tokens.size && tokens[p] is Token.BlankLine) p++
-        return p < tokens.size &&
-            when (val token = tokens[p]) {
-                is Token.Value -> true
-                is Token.Key -> token.indent == rowIndent && isRowLine(token.rawContent, delimiter)
-                is Token.Header ->
-                    token.indent == rowIndent && isRowLine(token.rawContent, delimiter)
-                is Token.Dash -> token.indent == rowIndent && isRowLine(token.rawContent, delimiter)
-                else -> false
-            }
-    }
-
-    /** Consumes every remaining token produced from source line [line]. */
-    private fun skipTokensOnLine(line: Int) {
-        while (position < tokens.size && tokens[position].line == line) position++
-    }
-
-    private fun validateRowIndent(indent: Int, rowIndent: Int, headerIndent: Int, line: Int) {
-        if (config.strictMode) {
-            if (indent != rowIndent) {
-                throw KtoonValidationException(
-                    "Invalid row indentation: expected $rowIndent, got $indent",
-                    line,
-                )
-            }
-        } else if (indent <= headerIndent) {
-            // Non-strict: a row must still be inside the header's scope
-            throw KtoonParsingException("Misplaced scalar line (missing colon?)", line)
-        }
     }
 
     /** Decodes one row of cells against the header's field list (§9.3). */
@@ -647,8 +531,11 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** Reads a keyed tabular object: `key[2:]{host,port}:\n alpha: a,1\n beta: b,2` (§9.5). */
-    private fun readKeyedObject(): ToonValue.Object =
-        withNesting(nextTokenLine()) { readKeyedEntries() }
+    private fun readKeyedObject(header: Token.Header): ToonValue.Object =
+        withNesting(header.line) {
+            advance()
+            readKeyedEntries(header)
+        }
 
     @Suppress(
         "CyclomaticComplexMethod",
@@ -657,8 +544,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         "NestedBlockDepth",
         "ThrowsCount",
     )
-    private fun readKeyedEntries(): ToonValue.Object {
-        val header = consume<Token.Header>()
+    private fun readKeyedEntries(header: Token.Header): ToonValue.Object {
         val fields =
             header.fields
                 ?: throw KtoonParsingException("Keyed header without a field list", header.line)
@@ -667,7 +553,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
 
         val properties = mutableMapOf<String, ToonValue>()
         var entryCount = 0
-        val entryIndent = contentIndent(header)
+        val entryIndent = header.indent + config.indentSize
         val delimiter = header.delimiter.char
 
         pushHeaderSpan()
@@ -710,18 +596,10 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     is Token.Key -> {
                         advance()
                         markHeaderSpanStarted()
-                        var cellsContent: String? = null
-                        if (position < tokens.size) {
-                            val paired = tokens[position]
-                            if (paired is Token.Value && paired.line == token.line) {
-                                advance()
-                                cellsContent = paired.content
-                            }
-                        }
                         insertKeyedEntry(
                             properties,
                             token.name,
-                            cellsContent,
+                            token.inlineValue.ifEmpty { null },
                             fields,
                             leafCount,
                             delimiter,
@@ -734,12 +612,6 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                         advance()
                         markHeaderSpanStarted()
                         val raw = token.rawContent
-                        if (position < tokens.size) {
-                            val paired = tokens[position]
-                            if (paired is Token.InlineArrayValue && paired.line == token.line) {
-                                advance()
-                            }
-                        }
                         val colon = findUnquoted(raw, ':')
                         val entryKeyRaw = raw.substring(0, colon).trimSpaces()
                         val cells = raw.substring(colon + 1).trimSpaces()
@@ -766,7 +638,6 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                         }
                         advance()
                         markHeaderSpanStarted()
-                        skipTokensOnLine(token.line)
                         if (colon != -1) {
                             val cells = token.rawContent.substring(colon + 1).trimSpaces()
                             insertKeyedEntry(
@@ -793,7 +664,6 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                         }
                         advance()
                     }
-                    else -> break
                 }
             }
         } finally {
@@ -836,7 +706,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
 
     /** Reads an array in list form: `key[2]:\n - val1\n - val2` */
     private fun readListArray(header: Token.Header): ToonValue.Array {
-        val itemIndent = contentIndent(header)
+        val itemIndent = header.indent + config.indentSize
         return readListItems(itemIndent, header)
     }
 
@@ -852,7 +722,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     is Token.BlankLine -> {
                         if (
                             tryConsumeBlanksInSpan(
-                                scopeContinues = { nextNonBlankIsListItem(itemIndent) },
+                                scopeContinues = { continuesListScope(itemIndent) },
                                 blankLine = token.line,
                             )
                         ) {
@@ -861,8 +731,11 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                         break
                     }
                     is Token.Dash -> {
-                        if (token.indent != itemIndent) break
-                        advance()
+                        if (token.indent < itemIndent) break
+                        // A misplaced marker must never escape the list and overwrite a parent key.
+                        if (token.indent > itemIndent) {
+                            throw KtoonParsingException("Over-indented list marker", token.line)
+                        }
                         // §12: the span starts at the item line, before its content is read, so a
                         // blank inside this item's nested scopes is already inside the span.
                         markHeaderSpanStarted()
@@ -893,57 +766,41 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         return ToonValue.Array(elements)
     }
 
-    /** True when the next non-blank token is another item of this list scope. */
-    private fun nextNonBlankIsListItem(itemIndent: Int): Boolean {
-        var p = position
-        while (p < tokens.size && tokens[p] is Token.BlankLine) p++
-        if (p >= tokens.size) return false
-        val token = tokens[p]
-        return token is Token.Dash && token.indent == itemIndent
-    }
+    /** Blank lines must not let misplaced markers or scalars bypass the indentation checks. */
+    private fun continuesListScope(itemIndent: Int): Boolean =
+        when (val token = tokens.getOrNull(indexOfNextNonBlank())) {
+            is Token.Dash -> token.indent >= itemIndent
+            is Token.Value -> token.indent >= itemIndent
+            else -> false
+        }
 
-    /** Reads the value of one list item, after its dash marker has been consumed. */
-    @Suppress("ReturnCount")
+    /** §10: a first field on the marker line stands at the depth of the item's other fields. */
     private fun readListItemValue(dash: Token.Dash): ToonValue {
-        if (position >= tokens.size) {
-            // §10: a bare "-" is an empty-object list item
+        val content = dash.rawContent.drop(1).trimSpaces()
+        if (content.isEmpty()) {
+            advance()
             return ToonValue.Object(emptyMap())
         }
 
-        val next = peek()
-        if (next.line != dash.line) {
-            // Nothing on the hyphen line: bare marker → empty object (§10, §12)
-            return ToonValue.Object(emptyMap())
-        }
-
-        return when (next) {
-            is Token.Value -> {
+        val fieldIndent = dash.indent + config.indentSize
+        val first = ToonLineLexer(config, dash.line).classify(content, fieldIndent)
+        return when {
+            first is Token.Value -> {
                 advance()
-                // §9.2: `- []` is an empty inner-array list item
-                if (next.content == "[]") ToonValue.Array(emptyList())
-                else parsePrimitive(next.content, next.line)
+                if (first.content == "[]") ToonValue.Array(emptyList())
+                else parsePrimitive(first.content, first.line)
             }
-            is Token.Header -> {
-                if (next.key.isEmpty()) {
-                    // §9.4: `- [M]:` opens a nested array; a fields-bearing keyless header is
-                    // not valid in list-item position.
-                    if (next.fields != null) {
-                        throw KtoonParsingException(
-                            "Keyless fields-bearing header as list item",
-                            next.line,
-                        )
-                    }
-                    readArray()
-                } else {
-                    // List-item object whose first field is an array or keyed object (§10)
-                    readObject(baseIndent = dash.indent + config.indentSize)
+            first is Token.Header && first.key.isEmpty() -> {
+                if (first.fields != null) {
+                    throw KtoonParsingException(
+                        "Keyless fields-bearing header as list item",
+                        dash.line,
+                    )
                 }
+                // A keyless array is the item itself, so its header stands at the marker depth.
+                readArray(first.copy(indent = dash.indent))
             }
-            is Token.Key -> {
-                // List-item object with its first field on the hyphen line (§10)
-                readObject(baseIndent = dash.indent + config.indentSize)
-            }
-            else -> ToonValue.Object(emptyMap())
+            else -> readObject(fieldIndent, firstField = first)
         }
     }
 
@@ -1020,24 +877,9 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         return tokens[position]
     }
 
-    /** Advances to the next token and returns the current one. */
-    private fun advance(): Token {
-        val token = peek()
+    /** Consumes the current line. */
+    private fun advance() {
         position++
-        return token
-    }
-
-    /** Consumes a token of the expected type. */
-    private inline fun <reified T : Token> consume(): T {
-        val token = peek()
-        if (token !is T) {
-            throw KtoonParsingException(
-                "Expected ${T::class.simpleName}, got ${token::class.simpleName}",
-                -1,
-            )
-        }
-        position++
-        return token
     }
 
     /** Skips blank lines in the token stream. */
