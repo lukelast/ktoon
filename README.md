@@ -94,27 +94,13 @@ fun main() {
 
 ## Spec conformance notes
 
-ktoon targets [TOON 4.4](SPEC.md). Strict mode is on by default.
+ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 
-With `strictMode = false`, the decoder applies the five recoveries in [§14.4](SPEC.md#144-non-strict-recoveries).
-It accepts count mismatches, keeps the last value for duplicate keys, tolerates tabs and partial
-indentation, ignores blank lines, and lets the first line of a nested scope set a deeper level.
-Malformed headers, inconsistent row widths, and trailing content still cause errors.
-
-Integer types retain their exact values. Floating-point values use the shortest digits that round
-back to the original precision. JSON conversion preserves numeric literals beyond `Long` precision.
-On decode, numbers outside the finite `Double` range become strings. Typed floating-point
-decoding uses the host precision and can round very small values to zero.
-
-Known deviations from the spec:
-
-- **`sortFields = true`** (opt-in, off by default): emits object fields in sorted order rather
-  than the encounter order the spec requires.
-
-Documented limits (SPEC §15): values and documents nested deeper than `maxNestingDepth`
-containers (default 128) are rejected with a normal error on both encode and decode instead of
-exhausting the host stack. The same configurable limit applies to both sides, so anything the
-library encodes it can also decode.
+- `strictMode = false` allows only the [five recoveries in §14.4](SPEC.md#144-non-strict-recoveries).
+- `sortFields = true` breaks the spec’s field order rule by sorting keys alphabetically.
+- `maxNestingDepth` limits encoding and decoding to 128 nested containers by default.
+- JSON conversion preserves numeric literals beyond `Long` precision. The decoder treats numbers
+  that overflow `Double` as strings. Tiny floating-point values can round to zero.
 
 ## Dependencies
 
