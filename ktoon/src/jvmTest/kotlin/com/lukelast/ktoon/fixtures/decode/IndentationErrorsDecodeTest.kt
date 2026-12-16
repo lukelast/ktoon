@@ -1,5 +1,7 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
+import com.lukelast.ktoon.fixtures.assertTypedDecodeError
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.SerialName
@@ -30,12 +32,12 @@ class IndentationErrorsDecodeTest {
 
     @Test
     fun `throws on non-multiple indentation with custom indentSize 4 (3 spaces)`() {
-        runFixtureDecodeTest<NestedA>(fixture)
+        assertTypedDecodeError<NestedA>("a:\n   b: 1", indentSize = 4)
     }
 
     @Test
     fun `accepts correct indentation with custom indentSize (4 spaces with indentSize 4)`() {
-        runFixtureDecodeTest<NestedA>(fixture)
+        assertTypedDecode<NestedA>("a:\n    b: 1", """{"a":{"b":1}}""", indentSize = 4)
     }
 
     @Test
@@ -72,7 +74,12 @@ class IndentationErrorsDecodeTest {
 
     @Test
     fun `accepts non-multiple indentation when strict=false`() {
-        runFixtureDecodeTest<NestedA>(fixture)
+        assertTypedDecode<NestedA>(
+            "a:\n   b: 1",
+            """{"a":{"b":1}}""",
+            indentSize = 2,
+            strict = false,
+        )
     }
 
     @Test
@@ -80,6 +87,11 @@ class IndentationErrorsDecodeTest {
         @Serializable data class DeepNestedC(val c: Int)
         @Serializable data class DeepNestedB(val b: DeepNestedC)
         @Serializable data class DeepNestedA(val a: DeepNestedB)
-        runFixtureDecodeTest<DeepNestedA>(fixture)
+        assertTypedDecode<DeepNestedA>(
+            "a:\n   b:\n     c: 1",
+            """{"a":{"b":{"c":1}}}""",
+            indentSize = 2,
+            strict = false,
+        )
     }
 }

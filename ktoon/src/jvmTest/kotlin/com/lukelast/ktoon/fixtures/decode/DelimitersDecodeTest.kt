@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -53,13 +54,16 @@ class DelimitersDecodeTest {
     @Serializable data class NestedItemsResult(val items: List<NestedItem>)
 
     @Test
-    fun `parses nested arrays inside list items with default comma delimiter`() {
+    fun `parses nested arrays inside list items with default comma delimiter when parent uses tab`() {
         runFixtureDecodeTest<NestedItemsResult>(fixture)
     }
 
     @Test
     fun `parses nested arrays inside list items with default comma delimiter when parent uses pipe`() {
-        runFixtureDecodeTest<NestedItemsResult>(fixture)
+        assertTypedDecode<NestedItemsResult>(
+            "items[1|]:\n  - tags[3]: a,b,c",
+            """{"items":[{"tags":["a","b","c"]}]}""",
+        )
     }
 
     @Test
@@ -72,16 +76,16 @@ class DelimitersDecodeTest {
         runFixtureDecodeTest<List<String>>(fixture)
     }
 
-    @Serializable data class IdOnly(val id: Int)
+    @Serializable data class Row(val a: Int, val b: Int)
 
     @Test
     fun `parses root-level array of objects with tab delimiter`() {
-        runFixtureDecodeTest<List<IdOnly>>(fixture)
+        runFixtureDecodeTest<List<Row>>(fixture)
     }
 
     @Test
     fun `parses root-level array of objects with pipe delimiter`() {
-        runFixtureDecodeTest<List<IdOnly>>(fixture)
+        runFixtureDecodeTest<List<Row>>(fixture)
     }
 
     @Test
@@ -129,7 +133,10 @@ class DelimitersDecodeTest {
 
     @Test
     fun `does not split object values on commas inside a tab-delimited scope`() {
-        runFixtureDecodeTest<ListItemResult>(fixture)
+        assertTypedDecode<ListItemResult>(
+            "items[2\t]:\n  - status: a,b\n  - status: c,d",
+            """{"items":[{"status":"a,b"},{"status":"c,d"}]}""",
+        )
     }
 
     @Test
@@ -139,38 +146,59 @@ class DelimitersDecodeTest {
 
     @Test
     fun `parses nested array values containing pipe delimiter`() {
-        runFixtureDecodeTest<PairsResult>(fixture)
+        assertTypedDecode<PairsResult>(
+            "pairs[1|]:\n  - [2|]: a|\"b|c\"",
+            """{"pairs":[["a","b|c"]]}""",
+        )
     }
 
     @Test
     fun `parses nested array values containing tab delimiter`() {
-        runFixtureDecodeTest<PairsResult>(fixture)
+        assertTypedDecode<PairsResult>(
+            "pairs[1\t]:\n  - [2\t]: a\t\"b\\tc\"",
+            """{"pairs":[["a","b\tc"]]}""",
+        )
     }
 
     @Test
     fun `preserves quoted ambiguity with pipe delimiter`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[3|]: \"true\"|\"42\"|\"-3.14\"",
+            """{"items":["true","42","-3.14"]}""",
+        )
     }
 
     @Test
     fun `preserves quoted ambiguity with tab delimiter`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[3\t]: \"true\"\t\"42\"\t\"-3.14\"",
+            """{"items":["true","42","-3.14"]}""",
+        )
     }
 
     @Test
     fun `parses structural-looking strings when quoted with pipe delimiter`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[3|]: \"[5]\"|\"{key}\"|\"- item\"",
+            """{"items":["[5]","{key}","- item"]}""",
+        )
     }
 
     @Test
     fun `parses structural-looking strings when quoted with tab delimiter`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[3\t]: \"[5]\"\t\"{key}\"\t\"- item\"",
+            """{"items":["[5]","{key}","- item"]}""",
+        )
     }
 
     @Serializable data class TabularWithSpecialKey(val items: List<Map<String, Int>>)
 
     @Test
     fun `parses tabular headers with keys containing the active delimiter`() {
-        runFixtureDecodeTest<TabularWithSpecialKey>(fixture)
+        assertTypedDecode<TabularWithSpecialKey>(
+            "items[2|]{\"a|b\"}:\n  1\n  2",
+            """{"items":[{"a|b":1},{"a|b":2}]}""",
+        )
     }
 }

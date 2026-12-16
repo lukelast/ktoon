@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -19,14 +20,14 @@ class ArraysPrimitiveEncodeTest {
     fun `encodes string arrays inline`() {
         @Serializable data class Tags(val tags: List<String>)
 
-        runFixtureEncodeTest<Tags>(fixture)
+        assertTypedEncode<Tags>("tags[2]: reading,gaming", """{"tags":["reading","gaming"]}""")
     }
 
     @Test
     fun `encodes number arrays inline`() {
         @Serializable data class Nums(val nums: List<Int>)
 
-        runFixtureEncodeTest<Nums>(fixture)
+        assertTypedEncode<Nums>("nums[3]: 1,2,3", """{"nums":[1,2,3]}""")
     }
 
     @Test
@@ -87,7 +88,7 @@ class ArraysPrimitiveEncodeTest {
     }
 
     @Test
-    fun `quotes strings that look like booleans in arrays`() {
+    fun `quotes strings that look like literals or numbers in arrays`() {
         @Serializable data class Items(val items: List<String>)
 
         runFixtureEncodeTest<Items>(fixture)

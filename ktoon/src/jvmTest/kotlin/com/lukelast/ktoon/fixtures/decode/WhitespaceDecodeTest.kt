@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -18,17 +19,17 @@ class WhitespaceDecodeTest {
 
     @Test
     fun `tolerates spaces around commas in inline arrays`() {
-        runFixtureDecodeTest<TagsResult>(fixture)
+        assertTypedDecode<TagsResult>("tags[3]: a , b , c", """{"tags":["a","b","c"]}""")
     }
 
     @Test
     fun `tolerates spaces around pipes in inline arrays`() {
-        runFixtureDecodeTest<TagsResult>(fixture)
+        assertTypedDecode<TagsResult>("tags[3|]: a | b | c", """{"tags":["a","b","c"]}""")
     }
 
     @Test
     fun `tolerates spaces around tabs in inline arrays`() {
-        runFixtureDecodeTest<TagsResult>(fixture)
+        assertTypedDecode<TagsResult>("tags[3\t]: a \t b \t c", """{"tags":["a","b","c"]}""")
     }
 
     @Test

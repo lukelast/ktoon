@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -13,7 +14,7 @@ class WhitespaceEncodeTest {
     fun `produces no trailing newline at end of output`() {
         @Serializable data class Id(val id: Int)
 
-        runFixtureEncodeTest<Id>(fixture)
+        assertTypedEncode<Id>("id: 123", """{"id":123}""")
     }
 
     @Test

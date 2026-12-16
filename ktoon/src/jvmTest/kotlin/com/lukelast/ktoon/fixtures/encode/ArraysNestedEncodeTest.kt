@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -19,7 +20,10 @@ class ArraysNestedEncodeTest {
     fun `encodes nested arrays of primitives`() {
         @Serializable data class Root(val pairs: List<List<String>>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "pairs[2]:\n  - [2]: a,b\n  - [2]: c,d",
+            """{"pairs":[["a","b"],["c","d"]]}""",
+        )
     }
 
     @Test
@@ -40,7 +44,7 @@ class ArraysNestedEncodeTest {
     fun `encodes mixed-length inner arrays`() {
         @Serializable data class Root(val pairs: List<List<Int>>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("pairs[2]:\n  - [1]: 1\n  - [2]: 2,3", """{"pairs":[[1],[2,3]]}""")
     }
 
     @Test
@@ -93,7 +97,10 @@ class ArraysNestedEncodeTest {
 
         @Serializable data class Root(val user: User)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "user:\n  id: 123\n  name: Ada\n  tags[2]: reading,gaming\n  active: true\n  prefs: []",
+            """{"user":{"id":123,"name":"Ada","tags":["reading","gaming"],"active":true,"prefs":[]}}""",
+        )
     }
 
     @Test
