@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -19,13 +20,16 @@ class ArraysPrimitiveDecodeTest {
     @Test
     fun `parses string arrays inline`() {
         @Serializable data class Tags(val tags: List<String>)
-        runFixtureDecodeTest<Tags>(fixture)
+        assertTypedDecode<Tags>(
+            "tags[3]: reading,gaming,coding",
+            """{"tags":["reading","gaming","coding"]}""",
+        )
     }
 
     @Test
     fun `parses number arrays inline`() {
         @Serializable data class Nums(val nums: List<Int>)
-        runFixtureDecodeTest<Nums>(fixture)
+        assertTypedDecode<Nums>("nums[3]: 1,2,3", """{"nums":[1,2,3]}""")
     }
 
     @Test
@@ -79,7 +83,7 @@ class ArraysPrimitiveDecodeTest {
     @Test
     fun `parses quoted key containing brackets with inline array`() {
         @Serializable data class CustomKey(@SerialName("key[test]") val keyTest: List<Int>)
-        runFixtureDecodeTest<CustomKey>(fixture)
+        assertTypedDecode<CustomKey>("\"key[test]\"[3]: 1,2,3", """{"key[test]":[1,2,3]}""")
     }
 
     @Test
@@ -91,12 +95,12 @@ class ArraysPrimitiveDecodeTest {
     @Test
     fun `parses quoted key with empty array`() {
         @Serializable data class CustomKey(@SerialName("x-custom") val xCustom: List<String>)
-        runFixtureDecodeTest<CustomKey>(fixture)
+        assertTypedDecode<CustomKey>("\"x-custom\"[0]:", """{"x-custom":[]}""")
     }
 
     @Test
     fun `parses quoted empty string key with empty array`() {
         @Serializable data class EmptyKey(@SerialName("") val empty: List<String>)
-        runFixtureDecodeTest<EmptyKey>(fixture)
+        assertTypedDecode<EmptyKey>("\"\"[0]:", """{"":[]}""")
     }
 }

@@ -1,7 +1,7 @@
 # ktoon
 [![Maven Central](https://img.shields.io/maven-central/v/com.lukelast.ktoon/ktoon)](https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon)
 [![.github/workflows/gradle.yml](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml/badge.svg)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
-[![SPEC v4.1.1](https://img.shields.io/badge/ToonSpec-v4.1.1-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.1.1/SPEC.md)
+[![SPEC v4.4.0](https://img.shields.io/badge/ToonSpec-v4.4.0-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
 ![Kotlin](https://img.shields.io/badge/Java-17+-yellow?logo=java)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -15,7 +15,7 @@ To learn about the TOON format and why you should use it read the official websi
 
 ## Features
 
-- **Full TOON 4.1.1 Spec Support** - Complete implementation of the TOON format specification, including tabular arrays with nested field groups, the keyed tabular form, comment-line stripping, and delimiters. Validated against the official spec fixture suite; 1,100+ tests.
+- **TOON 4.4** - Supports tabular arrays, nested field groups, keyed tables, comments, and all three delimiters. Tested against the official fixture suite.
 - **Kotlin Multiplatform** - Supports JVM, Android, JavaScript, WebAssembly, and native targets (iOS, macOS, Linux, Windows).
 - **Maven Central** - Published to Maven Central for easy dependency management with Gradle and Maven.
 - **Fully Featured**
@@ -94,15 +94,13 @@ fun main() {
 
 ## Spec conformance notes
 
-ktoon targets `toon-spec: 4.1`. Known deviations from the spec:
+ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 
-- **`sortFields = true`** (opt-in, off by default): emits object fields in sorted order rather
-  than the encounter order the spec requires.
-
-Documented limits (SPEC §15): values and documents nested deeper than `maxNestingDepth`
-containers (default 128) are rejected with a normal error on both encode and decode instead of
-exhausting the host stack. The same configurable limit applies to both sides, so anything the
-library encodes it can also decode.
+- `strictMode = false` allows only the [five recoveries in §14.4](SPEC.md#144-non-strict-recoveries).
+- `sortFields = true` breaks the spec’s field order rule by sorting keys alphabetically.
+- `maxNestingDepth` limits encoding and decoding to 128 nested containers by default.
+- JSON conversion preserves numeric literals beyond `Long` precision. The decoder treats numbers
+  that overflow `Double` as strings. Tiny floating-point values can round to zero.
 
 ## Dependencies
 

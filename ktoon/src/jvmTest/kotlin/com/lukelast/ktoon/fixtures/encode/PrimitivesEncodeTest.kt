@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -48,7 +49,7 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `quotes string that looks like negative decimal`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("\"-3.14\"", "\"-3.14\"")
     }
 
     @Test
@@ -63,17 +64,17 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `escapes newline in string`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("\"line1\\nline2\"", "\"line1\\nline2\"")
     }
 
     @Test
     fun `escapes tab in string`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("\"tab\\there\"", "\"tab\\there\"")
     }
 
     @Test
     fun `escapes carriage return in string`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("\"return\\rcarriage\"", "\"return\\rcarriage\"")
     }
 
     @Test
@@ -83,7 +84,7 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `quotes string with array-like syntax`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("\"[3]: x,y\"", "\"[3]: x,y\"")
     }
 
     @Test
@@ -95,28 +96,28 @@ class PrimitivesEncodeTest {
     fun `quotes single hyphen as object value`() {
         @Serializable data class Marker(val marker: String)
 
-        runFixtureEncodeTest<Marker>(fixture)
+        assertTypedEncode<Marker>("marker: \"-\"", """{"marker":"-"}""")
     }
 
     @Test
     fun `quotes string starting with hyphen as object value`() {
         @Serializable data class Note(val note: String)
 
-        runFixtureEncodeTest<Note>(fixture)
+        assertTypedEncode<Note>("note: \"- item\"", """{"note":"- item"}""")
     }
 
     @Test
     fun `quotes single hyphen in array`() {
         @Serializable data class Items(val items: List<String>)
 
-        runFixtureEncodeTest<Items>(fixture)
+        assertTypedEncode<Items>("items[1]: \"-\"", """{"items":["-"]}""")
     }
 
     @Test
     fun `quotes leading-hyphen string in array`() {
         @Serializable data class Tags(val tags: List<String>)
 
-        runFixtureEncodeTest<Tags>(fixture)
+        assertTypedEncode<Tags>("tags[3]: a,\"- item\",b", """{"tags":["a","- item","b"]}""")
     }
 
     @Test
@@ -136,12 +137,12 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `encodes Chinese characters without quotes`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("你好", "\"你好\"")
     }
 
     @Test
     fun `encodes emoji without quotes`() {
-        runFixtureEncodeTest<String>(fixture)
+        assertTypedEncode<String>("🚀", "\"🚀\"")
     }
 
     @Test
@@ -173,7 +174,7 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `encodes negative zero as zero`() {
-        runFixtureEncodeTest<Int>(fixture)
+        runFixtureEncodeTest<Double>(fixture)
     }
 
     @Test
@@ -198,7 +199,7 @@ class PrimitivesEncodeTest {
 
     @Test
     fun `encodes repeating decimal with full precision`() {
-        runFixtureEncodeTest<Double>(fixture)
+        assertTypedEncode<Double>("0.3333333333333333", "0.3333333333333333")
     }
 
     // Boolean and null encoding tests

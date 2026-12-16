@@ -1,5 +1,7 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
+import com.lukelast.ktoon.fixtures.assertTypedDecodeError
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -28,7 +30,7 @@ class BlankLinesDecodeTest {
 
     @Test
     fun `throws on multiple blank lines inside array`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecodeError<Map<String, List<String>>>("items[2]:\n  - a\n\n\n  - b")
     }
 
     @Test
@@ -56,7 +58,8 @@ class BlankLinesDecodeTest {
 
     @Test
     fun `accepts trailing newline at end of file`() {
-        runFixtureDecodeTest<SingleField>(fixture)
+        @Serializable data class Root(val a: Int, val items: List<Map<String, Int>>)
+        runFixtureDecodeTest<Root>(fixture)
     }
 
     @Test
@@ -68,7 +71,7 @@ class BlankLinesDecodeTest {
 
     @Test
     fun `accepts blank line after array ends`() {
-        runFixtureDecodeTest<WithArray>(fixture)
+        assertTypedDecode<WithArray>("items[1]:\n  - a\n\nb: 2", """{"items":["a"],"b":2}""")
     }
 
     @Serializable data class NestedWithBlank(val a: NestedB)
@@ -77,12 +80,16 @@ class BlankLinesDecodeTest {
 
     @Test
     fun `accepts blank line between nested object fields`() {
-        runFixtureDecodeTest<NestedWithBlank>(fixture)
+        assertTypedDecode<NestedWithBlank>("a:\n  b: 1\n\n  c: 2", """{"a":{"b":1,"c":2}}""")
     }
 
     @Test
     fun `ignores blank lines inside list array when strict=false`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[3]:\n  - a\n\n  - b\n  - c",
+            """{"items":["a","b","c"]}""",
+            strict = false,
+        )
     }
 
     @Serializable data class TabularWithBlank(val id: Int, val name: String)
@@ -91,11 +98,19 @@ class BlankLinesDecodeTest {
 
     @Test
     fun `ignores blank lines inside tabular array when strict=false`() {
-        runFixtureDecodeTest<TabularBlankResult>(fixture)
+        assertTypedDecode<TabularBlankResult>(
+            "items[2]{id,name}:\n  1,Ada\n\n  2,Bob",
+            """{"items":[{"id":1,"name":"Ada"},{"id":2,"name":"Bob"}]}""",
+            strict = false,
+        )
     }
 
     @Test
     fun `ignores multiple blank lines in arrays when strict=false`() {
-        runFixtureDecodeTest<Map<String, List<String>>>(fixture)
+        assertTypedDecode<Map<String, List<String>>>(
+            "items[2]:\n  - a\n\n\n  - b",
+            """{"items":["a","b"]}""",
+            strict = false,
+        )
     }
 }

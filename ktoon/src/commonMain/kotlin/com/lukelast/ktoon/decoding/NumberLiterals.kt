@@ -140,3 +140,6 @@ internal fun exactUnsignedValue(str: String): ULong? {
         else significant + "0".repeat(pointPos - significant.length)
     return whole.toULongOrNull()
 }
+
+/** Convert a decimal after [matchesNumberGrammar] has validated the token. */
+internal expect fun parseDecimalDouble(literal: String): Double?

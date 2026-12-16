@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.SerialName
@@ -45,7 +46,10 @@ class ArraysTabularDecodeTest {
 
     @Test
     fun `parses quoted colon in tabular row as data`() {
-        runFixtureDecodeTest<IdNoteResult>(fixture)
+        assertTypedDecode<IdNoteResult>(
+            "items[2]{id,note}:\n  1,\"a:b\"\n  2,\"c:d\"",
+            """{"items":[{"id":1,"note":"a:b"},{"id":2,"note":"c:d"}]}""",
+        )
     }
 
     @Test

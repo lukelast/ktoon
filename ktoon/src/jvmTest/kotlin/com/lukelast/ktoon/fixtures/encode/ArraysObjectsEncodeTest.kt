@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -36,7 +37,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - nums[3]: 1,2,3\n    name: Ada",
+            """{"items":[{"nums":[1,2,3],"name":"Ada"}]}""",
+        )
     }
 
     @Test
@@ -45,7 +49,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - name: Ada\n    nums[3]: 1,2,3",
+            """{"items":[{"name":"Ada","nums":[1,2,3]}]}""",
+        )
     }
 
     @Test
@@ -65,7 +72,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - users[2]{id,name}:\n      1,Ada\n      2,Bob\n    status: active",
+            """{"items":[{"users":[{"id":1,"name":"Ada"},{"id":2,"name":"Bob"}],"status":"active"}]}""",
+        )
     }
 
     @Test
@@ -86,7 +96,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - nums[2]: 1,2\n    tags[2]: a,b\n    name: test",
+            """{"items":[{"nums":[1,2],"tags":["a","b"],"name":"test"}]}""",
+        )
     }
 
     @Test
@@ -95,7 +108,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - nums[3]: 1,2,3\n    tags[2]: a,b",
+            """{"items":[{"nums":[1,2,3],"tags":["a","b"]}]}""",
+        )
     }
 
     @Test
@@ -104,7 +120,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - name: Ada\n    data: []",
+            """{"items":[{"name":"Ada","data":[]}]}""",
+        )
     }
 
     @Test
@@ -115,7 +134,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - users[2]{id}:\n      1\n      2\n    note: x",
+            """{"items":[{"users":[{"id":1},{"id":2}],"note":"x"}]}""",
+        )
     }
 
     @Test
@@ -126,7 +148,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - users[2]{id,name}:\n      1,Ada\n      2,Bob",
+            """{"items":[{"users":[{"id":1,"name":"Ada"},{"id":2,"name":"Bob"}]}]}""",
+        )
     }
 
     @Test
@@ -135,7 +160,10 @@ class ArraysObjectsEncodeTest {
 
         @Serializable data class Root(val items: List<Item>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[1]:\n  - data: []\n    name: x",
+            """{"items":[{"data":[],"name":"x"}]}""",
+        )
     }
 
     @Test
@@ -143,7 +171,10 @@ class ArraysObjectsEncodeTest {
     fun `encodes empty object list items as bare hyphen`() {
         @Serializable data class Root(val items: List<JsonElement>)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "items[3]:\n  - first\n  - second\n  -",
+            """{"items":["first","second",{}]}""",
+        )
     }
 
     @Test

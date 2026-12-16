@@ -136,3 +136,40 @@ fun JsonElement.asString(): String {
     return (this as? JsonPrimitive)?.content
         ?: throw IllegalArgumentException("Expected string JsonElement, got $this")
 }
+
+/** Standalone typed cases for examples no longer present individually in the upstream suite. */
+inline fun <reified T> assertTypedDecode(
+    toon: String,
+    expectedJson: String,
+    strict: Boolean = true,
+    indentSize: Int = 2,
+) {
+    val ktoon =
+        Ktoon(
+            configuration =
+                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration()
+        )
+    assertEquals(fixtureJson.decodeFromString<T>(expectedJson), ktoon.decodeFromString<T>(toon))
+}
+
+inline fun <reified T> assertTypedDecodeError(
+    toon: String,
+    strict: Boolean = true,
+    indentSize: Int = 2,
+) {
+    val ktoon =
+        Ktoon(
+            configuration =
+                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration()
+        )
+    assertFailsWith<KtoonException> { ktoon.decodeFromString<T>(toon) }
+}
+
+inline fun <reified T> assertTypedEncode(
+    expectedToon: String,
+    inputJson: String,
+    delimiter: String = ",",
+) {
+    val ktoon = Ktoon(configuration = FixtureOptions(delimiter = delimiter).toToonConfiguration())
+    assertEquals(expectedToon, ktoon.encodeToString(fixtureJson.decodeFromString<T>(inputJson)))
+}

@@ -67,7 +67,7 @@ class KtoonConfigurationBuilder {
     /** How many spaces to use for each indentation level. */
     var indentSize: Int = 2
 
-    /** Used for decoding validation. */
+    /** Set to false to allow only the five non-strict recoveries in TOON §14.4. */
     var strictMode: Boolean = true
 
     /**

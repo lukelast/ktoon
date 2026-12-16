@@ -1,5 +1,7 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
+import com.lukelast.ktoon.fixtures.assertTypedDecodeError
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.SerialName
@@ -18,20 +20,29 @@ class ObjectsDecodeTest {
 
     @Test
     fun `parses objects with primitive values`() {
-        @Serializable data class SimpleObject(val id: Int, val name: String, val active: Boolean)
+        @Serializable
+        data class SimpleObject(
+            val id: Int,
+            val name: String,
+            val active: Boolean,
+            val value: String?,
+        )
         runFixtureDecodeTest<SimpleObject>(fixture)
     }
 
     @Test
     fun `parses null values in objects`() {
         @Serializable data class WithNull(val id: Int, val value: String?)
-        runFixtureDecodeTest<WithNull>(fixture)
+        assertTypedDecode<WithNull>("id: 123\nvalue: null", """{"id":123,"value":null}""")
     }
 
     @Test
     fun `parses empty nested object header`() {
         @Serializable data class WithUser(val user: Map<String, String>)
-        runFixtureDecodeTest<WithUser>(fixture)
+        runFixtureDecodeTest<WithUser>(
+            fixture,
+            "decodes a bare key: as an empty object, not an empty array",
+        )
     }
 
     @Serializable data class WithNote(val note: String)
@@ -67,22 +78,22 @@ class ObjectsDecodeTest {
 
     @Test
     fun `parses quoted object value with only spaces`() {
-        runFixtureDecodeTest<WithText>(fixture)
+        assertTypedDecode<WithText>("text: \"  \"", """{"text":"  "}""")
     }
 
     @Test
     fun `parses quoted string value that looks like true`() {
-        runFixtureDecodeTest<WithStringValue>(fixture)
+        assertTypedDecode<WithStringValue>("v: \"true\"", """{"v":"true"}""")
     }
 
     @Test
     fun `parses quoted string value that looks like integer`() {
-        runFixtureDecodeTest<WithStringValue>(fixture)
+        assertTypedDecode<WithStringValue>("v: \"42\"", """{"v":"42"}""")
     }
 
     @Test
     fun `parses quoted string value that looks like negative decimal`() {
-        runFixtureDecodeTest<WithStringValue>(fixture)
+        assertTypedDecode<WithStringValue>("v: \"-7.5\"", """{"v":"-7.5"}""")
     }
 
     @Serializable data class WithQuotedKey(@SerialName("order:id") val orderId: Int)
@@ -95,31 +106,31 @@ class ObjectsDecodeTest {
     @Test
     fun `parses quoted key with brackets`() {
         @Serializable data class WithBracketKey(@SerialName("[index]") val index: Int)
-        runFixtureDecodeTest<WithBracketKey>(fixture)
+        assertTypedDecode<WithBracketKey>("\"[index]\": 5", """{"[index]":5}""")
     }
 
     @Test
-    fun `treats extra brackets after valid array segment as literal key (non-strict)`() {
+    fun `rejects extra brackets after valid array segment (non-strict)`() {
         @Serializable data class WithKey(@SerialName("foo[1][bar]") val v: Int)
-        runFixtureDecodeTest<WithKey>(fixture)
+        assertTypedDecodeError<WithKey>("foo[1][bar]: 10", strict = false)
     }
 
     @Test
-    fun `treats non-integer bracket content as literal key (non-strict)`() {
+    fun `rejects non-integer bracket content (non-strict)`() {
         @Serializable data class WithKey(@SerialName("foo[bar][1]") val v: Int)
-        runFixtureDecodeTest<WithKey>(fixture)
+        assertTypedDecodeError<WithKey>("foo[bar][1]: 20", strict = false)
     }
 
     @Test
-    fun `treats text between bracket segment and colon as literal key (non-strict)`() {
+    fun `rejects text between bracket segment and colon (non-strict)`() {
         @Serializable data class WithKey(@SerialName("foo[2]extra") val v: String)
-        runFixtureDecodeTest<WithKey>(fixture)
+        assertTypedDecodeError<WithKey>("foo[2]extra: a,b", strict = false)
     }
 
     @Test
     fun `parses quoted key with braces`() {
         @Serializable data class WithBraceKey(@SerialName("{key}") val key: Int)
-        runFixtureDecodeTest<WithBraceKey>(fixture)
+        assertTypedDecode<WithBraceKey>("\"{key}\": 5", """{"{key}":5}""")
     }
 
     @Test
@@ -131,7 +142,7 @@ class ObjectsDecodeTest {
     @Test
     fun `parses quoted key with spaces`() {
         @Serializable data class WithSpaceKey(@SerialName("full name") val fullName: String)
-        runFixtureDecodeTest<WithSpaceKey>(fixture)
+        assertTypedDecode<WithSpaceKey>("\"full name\": Ada", """{"full name":"Ada"}""")
     }
 
     @Serializable data class WithHyphenKey(@SerialName("-lead") val lead: Int)
@@ -145,7 +156,7 @@ class ObjectsDecodeTest {
 
     @Test
     fun `parses quoted key with leading and trailing spaces`() {
-        runFixtureDecodeTest<WithPaddedKey>(fixture)
+        assertTypedDecode<WithPaddedKey>("\" a \": 1", """{" a ":1}""")
     }
 
     @Serializable data class WithNumericKey(@SerialName("123") val num: String)
@@ -174,7 +185,7 @@ class ObjectsDecodeTest {
 
     @Test
     fun `parses underscore-prefixed keys`() {
-        runFixtureDecodeTest<WithUnderscore>(fixture)
+        assertTypedDecode<WithUnderscore>("_private: 1", """{"_private":1}""")
     }
 
     @Test
@@ -183,22 +194,22 @@ class ObjectsDecodeTest {
         @Suppress("ConstructorParameterNaming")
         @Serializable
         data class WithUnderscoreContain(val user_name: Int)
-        runFixtureDecodeTest<WithUnderscoreContain>(fixture)
+        assertTypedDecode<WithUnderscoreContain>("user_name: 1", """{"user_name":1}""")
     }
 
     @Test
     fun `unescapes newline in key`() {
-        runFixtureDecodeTest<Map<String, Int>>(fixture)
+        assertTypedDecode<Map<String, Int>>("\"line\\nbreak\": 1", """{"line\nbreak":1}""")
     }
 
     @Test
     fun `unescapes tab in key`() {
-        runFixtureDecodeTest<Map<String, Int>>(fixture)
+        assertTypedDecode<Map<String, Int>>("\"tab\\there\": 2", """{"tab\there":2}""")
     }
 
     @Test
     fun `unescapes quotes in key`() {
-        runFixtureDecodeTest<Map<String, Int>>(fixture)
+        assertTypedDecode<Map<String, Int>>("\"he said \\\"hi\\\"\": 1", """{"he said \"hi\"":1}""")
     }
 
     @Test

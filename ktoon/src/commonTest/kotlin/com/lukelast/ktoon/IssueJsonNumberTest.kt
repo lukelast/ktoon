@@ -26,6 +26,7 @@ class IssueJsonNumberTest {
     @Test
     fun `a literal beyond the floating range is not replaced by null`() {
         assertEquals("1e+400", ktoon.encodeJsonToToon("1e400"))
+        assertEquals("1e+2147483649", ktoon.encodeJsonToToon("100e2147483647"))
     }
 
     @Test
@@ -34,6 +35,8 @@ class IssueJsonNumberTest {
         assertEquals("1.5", ktoon.encodeJsonToToon("1.5000"))
         assertEquals("1", ktoon.encodeJsonToToon("1.0"))
         assertEquals("0", ktoon.encodeJsonToToon("-0"))
+        assertEquals("0", ktoon.encodeJsonToToon("0e99999999999"))
+        assertEquals("0", ktoon.encodeJsonToToon("-0.00e-99999999999"))
         assertEquals("0.000001", ktoon.encodeJsonToToon("1e-6"))
         assertEquals("1e-7", ktoon.encodeJsonToToon("1e-7"))
     }

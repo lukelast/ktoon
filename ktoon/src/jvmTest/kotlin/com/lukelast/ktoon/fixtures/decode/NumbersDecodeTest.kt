@@ -1,7 +1,7 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
-import com.lukelast.ktoon.util.isAsciiDigit
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
 
@@ -22,31 +22,31 @@ class NumbersDecodeTest {
     @Test
     fun `parses negative number with positive exponent`() {
         @Serializable data class Value(val value: Int)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: -1E+03", """{"value":-1000}""")
     }
 
     @Test
     fun `parses lowercase exponent`() {
         @Serializable data class Value(val value: Int)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: 2.5e2", """{"value":250}""")
     }
 
     @Test
     fun `parses uppercase exponent with negative sign`() {
         @Serializable data class Value(val value: Double)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: 3E-02", """{"value":0.03}""")
     }
 
     @Test
     fun `parses negative zero as zero`() {
-        @Serializable data class Value(val value: Int)
+        @Serializable data class Value(val a: Int, val b: Int)
         runFixtureDecodeTest<Value>(fixture)
     }
 
     @Test
     fun `parses negative zero with fractional part`() {
         @Serializable data class Value(val value: Int)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: -0.0", """{"value":0}""")
     }
 
     @Test
@@ -65,13 +65,13 @@ class NumbersDecodeTest {
     @Test
     fun `parses very small exponent`() {
         @Serializable data class Value(val value: Double)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: 1e-10", """{"value":1e-10}""")
     }
 
     @Test
     fun `parses integer with positive exponent`() {
         @Serializable data class Value(val value: Int)
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: 5E+00", """{"value":5}""")
     }
 
     @Test
@@ -81,12 +81,12 @@ class NumbersDecodeTest {
 
     @Test
     fun `parses exponent notation with uppercase E`() {
-        runFixtureDecodeTest<Int>(fixture)
+        assertTypedDecode<Int>("1E+6", "1000000")
     }
 
     @Test
     fun `parses negative exponent notation`() {
-        runFixtureDecodeTest<Double>(fixture)
+        assertTypedDecode<Double>("-1e-3", "-0.001")
     }
 
     @Test
@@ -96,12 +96,12 @@ class NumbersDecodeTest {
 
     @Test
     fun `treats unquoted multi-leading-zero as string`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("007", "\"007\"")
     }
 
     @Test
     fun `treats unquoted octal-like as string`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("0123", "\"0123\"")
     }
 
     @Test
@@ -119,8 +119,7 @@ class NumbersDecodeTest {
     @Test
     fun `parses negative zero with exponent as number`() {
         @Serializable data class Value(val value: Int)
-        '0'.isAsciiDigit()
-        runFixtureDecodeTest<Value>(fixture)
+        assertTypedDecode<Value>("value: -0e1", """{"value":0}""")
     }
 
     @Test
@@ -131,6 +130,6 @@ class NumbersDecodeTest {
     @Test
     fun `treats negative leading-zeros in array as strings`() {
         @Serializable data class Nums(val nums: List<String>)
-        runFixtureDecodeTest<Nums>(fixture)
+        assertTypedDecode<Nums>("nums[2]: -05,-007", """{"nums":["-05","-007"]}""")
     }
 }

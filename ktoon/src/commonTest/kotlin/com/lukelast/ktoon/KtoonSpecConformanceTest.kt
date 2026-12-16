@@ -78,28 +78,38 @@ class KtoonSpecConformanceTest {
     }
 
     @Test
+    fun `nested depth jumps end at their own parent in non-strict mode`() {
+        val input = "a:\n    b:\n        x: 1\n    c:\n      y: 2\nd:\n  e:\n    z: 3"
+        val expected = "a:\n  b:\n    x: 1\n  c:\n    y: 2\nd:\n  e:\n    z: 3"
+        assertEquals(strict.decodeToonToJson(expected), lenient.decodeToonToJson(input))
+        assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+        assertFailsWith<KtoonException> {
+            lenient.decodeToonToJson("a:\n    b:\n        x: 1\n      y: 2")
+        }
+    }
+
+    @Test
     fun `non-strict inline array count mismatch preserves every value`() {
         assertEquals(listOf(1, 2, 3), lenient.decodeFromString<List<Int>>("[1]: 1,2,3"))
         assertEquals(listOf(1), lenient.decodeFromString<List<Int>>("[3]: 1"))
     }
 
     @Test
-    fun `non-strict tabular width mismatch omits missing fields and ignores surplus cells`() {
-        val expected = listOf(mapOf("a" to 1), mapOf("a" to 2, "b" to 3))
-        val input = "[2]{a,b}:\n  1\n  2,3,4"
-
-        assertEquals(expected, lenient.decodeFromString<List<Map<String, Int>>>(input))
+    fun `non-strict mode checks row widths even when counts can differ`() {
+        for (cells in listOf("1", "1,2,3")) {
+            assertFailsWith<KtoonValidationException> {
+                lenient.decodeToonToJson("[1]{a,b}:\n  $cells")
+            }
+            assertFailsWith<KtoonValidationException> {
+                lenient.decodeToonToJson("[1:]{a,b}:\n  first: $cells")
+            }
+        }
     }
 
     @Test
-    fun `non-strict keyed count and width mismatches preserve all entries`() {
-        val expected =
-            linkedMapOf(
-                "first" to mapOf("a" to 1),
-                "second" to mapOf("a" to 2, "b" to 3),
-            )
-        val input = "[1:]{a,b}:\n  first: 1\n  second: 2,3,4"
-
+    fun `non-strict keyed count mismatches preserve all entries`() {
+        val expected = linkedMapOf("first" to mapOf("a" to 1), "second" to mapOf("a" to 2))
+        val input = "[1:]{a}:\n  first: 1\n  second: 2"
         assertEquals(expected, lenient.decodeFromString<Map<String, Map<String, Int>>>(input))
     }
 
@@ -128,9 +138,9 @@ class KtoonSpecConformanceTest {
     }
 
     @Test
-    fun `literal control characters in quoted strings are rejected in every mode`() {
+    fun `literal control characters in quoted strings are preserved in both modes`() {
         for (ktoon in listOf(strict, lenient)) {
-            assertFailsWith<KtoonException> { ktoon.decodeFromString<String>("\"a\u0004b\"") }
+            assertEquals("a\u0004b", ktoon.decodeFromString<String>("\"a\u0004b\""))
         }
     }
 

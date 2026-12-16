@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecodeError
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 import kotlinx.serialization.Serializable
@@ -55,7 +56,7 @@ class ValidationErrorsDecodeTest {
     }
 
     @Test
-    fun `throws on two primitives at root depth in strict mode`() {
+    fun `throws on two primitives at root depth`() {
         runFixtureDecodeTest<String>(fixture)
     }
 
@@ -66,6 +67,6 @@ class ValidationErrorsDecodeTest {
 
     @Test
     fun `throws on mismatched delimiter between bracket and brace fields`() {
-        runFixtureDecodeTest<Map<String, List<TabularItem>>>(fixture)
+        assertTypedDecodeError<Map<String, List<TabularItem>>>("items[2\t]{a,b}:\n  1\t2\n  3\t4")
     }
 }

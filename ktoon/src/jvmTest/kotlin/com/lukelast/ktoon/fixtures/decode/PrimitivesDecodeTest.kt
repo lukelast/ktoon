@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Test
 
@@ -18,7 +19,7 @@ class PrimitivesDecodeTest {
 
     @Test
     fun `parses unquoted string with underscore and numbers`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("Ada_99", "\"Ada_99\"")
     }
 
     @Test
@@ -28,17 +29,17 @@ class PrimitivesDecodeTest {
 
     @Test
     fun `parses quoted string with newline escape`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"line1\\nline2\"", "\"line1\\nline2\"")
     }
 
     @Test
     fun `parses quoted string with tab escape`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"tab\\there\"", "\"tab\\there\"")
     }
 
     @Test
     fun `parses quoted string with carriage return escape`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"return\\rcarriage\"", "\"return\\rcarriage\"")
     }
 
     @Test
@@ -63,7 +64,7 @@ class PrimitivesDecodeTest {
 
     @Test
     fun `parses emoji`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("🚀", "\"🚀\"")
     }
 
     @Test
@@ -108,12 +109,12 @@ class PrimitivesDecodeTest {
 
     @Test
     fun `respects ambiguity quoting for false`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"false\"", "\"false\"")
     }
 
     @Test
     fun `respects ambiguity quoting for null`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"null\"", "\"null\"")
     }
 
     @Test
@@ -123,16 +124,16 @@ class PrimitivesDecodeTest {
 
     @Test
     fun `respects ambiguity quoting for negative decimal`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"-3.14\"", "\"-3.14\"")
     }
 
     @Test
     fun `respects ambiguity quoting for scientific notation`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"1e-6\"", "\"1e-6\"")
     }
 
     @Test
     fun `respects ambiguity quoting for leading-zero`() {
-        runFixtureDecodeTest<String>(fixture)
+        assertTypedDecode<String>("\"05\"", "\"05\"")
     }
 }

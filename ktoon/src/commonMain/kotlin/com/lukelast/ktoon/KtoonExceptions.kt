@@ -17,7 +17,7 @@ open class KtoonException(message: String, cause: Throwable? = null) :
 }
 
 /**
- * Exception thrown when TOON validation fails in strict mode.
+ * Exception thrown when TOON validation fails.
  *
  * @property line Line number where validation failed (1-based)
  * @property column Column number where validation failed (1-based, optional)

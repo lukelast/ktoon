@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.decode
 
+import com.lukelast.ktoon.fixtures.assertTypedDecode
 import com.lukelast.ktoon.fixtures.runFixtureDecodeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -54,23 +55,32 @@ class ArraysNestedDecodeTest {
 
     @Test
     fun `parses list items whose first field is a tabular array`() {
-        runFixtureDecodeTest<ItemsWithUsersResult>(fixture)
+        assertTypedDecode<ItemsWithUsersResult>(
+            "items[1]:\n  - users[2]{id,name}:\n      1,Ada\n      2,Bob\n    status: active",
+            """{"items":[{"users":[{"id":1,"name":"Ada"},{"id":2,"name":"Bob"}],"status":"active"}]}""",
+        )
     }
 
     @Test
     fun `parses single-field list-item object with tabular array`() {
-        runFixtureDecodeTest<ItemsWithUsersResult>(fixture)
+        assertTypedDecode<ItemsWithUsersResult>(
+            "items[1]:\n  - users[2]{id,name}:\n      1,Ada\n      2,Bob",
+            """{"items":[{"users":[{"id":1,"name":"Ada"},{"id":2,"name":"Bob"}]}]}""",
+        )
     }
 
     @Test
     fun `parses objects containing arrays (including empty arrays) in list form`() {
         @Serializable data class ItemWithData(val name: String, val data: List<String>)
         @Serializable data class ItemsWithDataResult(val items: List<ItemWithData>)
-        runFixtureDecodeTest<ItemsWithDataResult>(fixture)
+        runFixtureDecodeTest<ItemsWithDataResult>(
+            fixture,
+            "parses a legacy [0] header as a later field of a list-item object",
+        )
     }
 
     @Test
-    fun `parses arrays of arrays within objects`() {
+    fun `parses a list-form array as the first field of a list-item object`() {
         @Serializable data class MatrixItem(val matrix: List<List<Int>>, val name: String)
         @Serializable data class MatrixResult(val items: List<MatrixItem>)
         runFixtureDecodeTest<MatrixResult>(fixture)
@@ -80,7 +90,10 @@ class ArraysNestedDecodeTest {
 
     @Test
     fun `parses nested arrays of primitives`() {
-        runFixtureDecodeTest<PairsResult>(fixture)
+        assertTypedDecode<PairsResult>(
+            "pairs[2]:\n  - [2]: a,b\n  - [2]: c,d",
+            """{"pairs":[["a","b"],["c","d"]]}""",
+        )
     }
 
     @Test
@@ -97,7 +110,10 @@ class ArraysNestedDecodeTest {
     @Test
     fun `parses mixed-length inner arrays`() {
         @Serializable data class MixedLengthResult(val pairs: List<List<Int>>)
-        runFixtureDecodeTest<MixedLengthResult>(fixture)
+        assertTypedDecode<MixedLengthResult>(
+            "pairs[2]:\n  - [1]: 1\n  - [2]: 2,3",
+            """{"pairs":[[1],[2,3]]}""",
+        )
     }
 
     @Test
@@ -160,7 +176,10 @@ class ArraysNestedDecodeTest {
     @Test
     @Ignore("Mixing objects and arrays")
     fun `parses arrays mixing objects and arrays`() {
-        runFixtureDecodeTest<Map<String, List<JsonElement>>>(fixture)
+        assertTypedDecode<Map<String, List<JsonElement>>>(
+            "items[2]:\n  - a: 1\n  - [2]: 1,2",
+            """{"items":[{"a":1},[1,2]]}""",
+        )
     }
 
     @Test
@@ -169,6 +188,9 @@ class ArraysNestedDecodeTest {
         @Suppress("ConstructorParameterNaming")
         @Serializable
         data class CustomItems(val `x-items`: List<RootId>)
-        runFixtureDecodeTest<CustomItems>(fixture)
+        assertTypedDecode<CustomItems>(
+            "\"x-items\"[2]:\n  - id: 1\n  - id: 2",
+            """{"x-items":[{"id":1},{"id":2}]}""",
+        )
     }
 }

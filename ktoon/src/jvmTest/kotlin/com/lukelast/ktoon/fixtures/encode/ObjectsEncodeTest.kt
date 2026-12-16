@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.fixtures.encode
 
+import com.lukelast.ktoon.fixtures.assertTypedEncode
 import com.lukelast.ktoon.fixtures.runFixtureEncodeTest
 import kotlin.test.Test
 import kotlinx.serialization.SerialName
@@ -16,18 +17,21 @@ class ObjectsEncodeTest {
     fun `preserves key order in objects`() {
         @Serializable data class Root(val id: Int, val name: String, val active: Boolean)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>(
+            "id: 123\nname: Ada\nactive: true",
+            """{"id":123,"name":"Ada","active":true}""",
+        )
     }
 
     @Test
     fun `encodes null values in objects`() {
         @Serializable data class Root(val id: Int, val value: String?)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("id: 123\nvalue: null", """{"id":123,"value":null}""")
     }
 
     @Test
-    fun `encodes empty objects as empty string`() {
+    fun `encodes an empty root object as an empty document`() {
         @Serializable class Root
 
         runFixtureEncodeTest<Root>(fixture)
@@ -65,7 +69,7 @@ class ObjectsEncodeTest {
     fun `quotes string value with leading space`() {
         @Serializable data class Root(val text: String)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("text: \" padded \"", """{"text":" padded "}""")
     }
 
     @Test
@@ -93,7 +97,7 @@ class ObjectsEncodeTest {
     fun `quotes string value that looks like negative decimal`() {
         @Serializable data class Root(val v: String)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("v: \"-7.5\"", """{"v":"-7.5"}""")
     }
 
     @Test
@@ -107,14 +111,14 @@ class ObjectsEncodeTest {
     fun `quotes key with brackets`() {
         @Serializable data class Root(@SerialName("[index]") val index: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"[index]\": 5", """{"[index]":5}""")
     }
 
     @Test
     fun `quotes key with braces`() {
         @Serializable data class Root(@SerialName("{key}") val key: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"{key}\": 5", """{"{key}":5}""")
     }
 
     @Test
@@ -128,21 +132,21 @@ class ObjectsEncodeTest {
     fun `quotes key with spaces`() {
         @Serializable data class Root(@SerialName("full name") val fullName: String)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"full name\": Ada", """{"full name":"Ada"}""")
     }
 
     @Test
     fun `quotes key with leading hyphen`() {
         @Serializable data class Root(@SerialName("-lead") val lead: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"-lead\": 1", """{"-lead":1}""")
     }
 
     @Test
     fun `quotes key with leading and trailing spaces`() {
         @Serializable data class Root(@SerialName(" a ") val a: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\" a \": 1", """{" a ":1}""")
     }
 
     @Test
@@ -163,7 +167,7 @@ class ObjectsEncodeTest {
     fun `escapes newline in key`() {
         @Serializable data class Root(@SerialName("line\nbreak") val lineBreak: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"line\\nbreak\": 1", """{"line\nbreak":1}""")
     }
 
     @Test
@@ -177,7 +181,7 @@ class ObjectsEncodeTest {
     fun `escapes quotes in key`() {
         @Serializable data class Root(@SerialName("he said \"hi\"") val quote: Int)
 
-        runFixtureEncodeTest<Root>(fixture)
+        assertTypedEncode<Root>("\"he said \\\"hi\\\"\": 1", """{"he said \"hi\"":1}""")
     }
 
     @Test
