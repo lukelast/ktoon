@@ -255,6 +255,8 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     insertProperty(properties, key, arrayValue, token.line)
                 }
                 is Token.Value -> {
+                    // A scalar below this object's indentation may follow a completed root list.
+                    if (token.indent < baseIndent) break
                     // §5.2: a scalar line is valid only as a root primitive; anywhere else it is
                     // a structural error, in strict and non-strict mode alike.
                     throw KtoonParsingException(
@@ -280,6 +282,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
             when (val token = tokens[p]) {
                 is Token.Key -> token.indent >= baseIndent
                 is Token.Header -> token.indent >= baseIndent
+                is Token.Value -> token.indent >= baseIndent
                 else -> false
             }
     }
@@ -323,13 +326,9 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
             return ToonValue.Object(emptyMap())
         }
 
-        val token = tokens[nextIndex]
-        if (token is Token.Value) {
-            // A value on a later line is a misplaced scalar (§5.2)
-            throw KtoonParsingException("Misplaced scalar line (missing colon?)", token.line)
-        }
+        // Leave a later scalar for readObjectFields to check against the object's indentation.
         val opensScope =
-            when (token) {
+            when (val token = tokens[nextIndex]) {
                 is Token.Key -> token.indent > keyToken.indent
                 is Token.Header -> token.indent > keyToken.indent
                 else -> false
@@ -847,7 +846,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     is Token.BlankLine -> {
                         if (
                             tryConsumeBlanksInSpan(
-                                scopeContinues = { nextNonBlankIsListItem(itemIndent) },
+                                scopeContinues = { continuesListScope(itemIndent) },
                                 blankLine = token.line,
                             )
                         ) {
@@ -888,14 +887,13 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         return ToonValue.Array(elements)
     }
 
-    /** True when the next non-blank token is another item of this list scope. */
-    private fun nextNonBlankIsListItem(itemIndent: Int): Boolean {
-        var p = position
-        while (p < tokens.size && tokens[p] is Token.BlankLine) p++
-        if (p >= tokens.size) return false
-        val token = tokens[p]
-        return token is Token.Dash && token.indent == itemIndent
-    }
+    /** Blank lines must not let a misplaced scalar bypass the list's indentation check. */
+    private fun continuesListScope(itemIndent: Int): Boolean =
+        when (val token = tokens.getOrNull(indexOfNextNonBlank())) {
+            is Token.Dash -> token.indent == itemIndent
+            is Token.Value -> token.indent >= itemIndent
+            else -> false
+        }
 
     /** Reads the value of one list item, after its dash marker has been consumed. */
     @Suppress("ReturnCount")

@@ -75,6 +75,29 @@ class IssueDecodeTest {
     @Serializable data class TableRoot(val items: List<TwoInts>)
 
     @Test
+    fun `a dedented scalar after a list item belongs to the enclosing scope`() {
+        for (item in listOf("a: 1", "a:\n      b: 1", "a:", "a:\n      b:")) {
+            val list = "[1]:\n  - $item"
+            val expected = strict.decodeToonToJson(list)
+            for (separator in listOf("\n", "\n\n")) {
+                val input = "$list${separator}loose"
+                assertEquals(expected, lenient.decodeToonToJson(input))
+                assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+            }
+        }
+    }
+
+    @Test
+    fun `a trailing scalar cannot replace an object field even in non-strict mode`() {
+        for (toon in listOf(strict, lenient)) {
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("items[1]:\n  - a: 1\nloose") }
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("[1]:\n  - a:\n    loose") }
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("[1]:\n  - a:\n\n  loose") }
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("[1]:\n  - a: 1\n\n    loose") }
+        }
+    }
+
+    @Test
     fun `trailing text after a root table follows the root strictness setting`() {
         val expected = Json.parseToJsonElement("""[{"id":1}]""")
         for (separator in listOf("\n", "\n\n")) {
