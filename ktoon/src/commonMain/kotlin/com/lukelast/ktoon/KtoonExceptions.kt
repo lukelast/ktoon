@@ -61,7 +61,7 @@ class KtoonParsingException(
         fun invalidEscapeSequence(sequence: String, line: Int, column: Int) =
             KtoonParsingException(
                 "Invalid escape sequence: '$sequence' " +
-                    "(only \\\\, \\\", \\n, \\r, \\t, \\uXXXX are allowed)",
+                    """(only \\, \", \n, \r, \t, \uXXXX are allowed)""",
                 line,
                 column,
             )

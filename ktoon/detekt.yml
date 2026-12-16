@@ -1,0 +1,4 @@
+style:
+  StringShouldBeRawString:
+    # TOON tests use explicit escapes to show significant whitespace and control characters.
+    excludes: ['**/src/commonTest/**', '**/src/jvmTest/**']

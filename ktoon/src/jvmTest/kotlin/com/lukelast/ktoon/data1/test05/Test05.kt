@@ -7,4 +7,4 @@ class Test05 : AbstractGoldenTest() {
     override fun verify() = assertGolden(data)
 }
 
-private val data = Garage(owner = "", location = "", capacity = 0, inventory = listOf())
+private val data = Garage(owner = "", location = "", capacity = 0, inventory = emptyList())

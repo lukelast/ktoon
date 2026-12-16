@@ -1,7 +1,6 @@
 package com.lukelast.ktoon.demo
 
 import com.lukelast.ktoon.Ktoon
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 val sampleData =

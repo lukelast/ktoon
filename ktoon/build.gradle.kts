@@ -17,6 +17,11 @@ plugins {
 
 ktfmt { kotlinLangStyle() }
 
+detekt {
+    buildUponDefaultConfig = true
+    config.from("detekt.yml")
+}
+
 // The JVM compilation covers shared sources and nonWasmMain. Check the Wasm parser separately.
 tasks.named("detekt") {
     dependsOn(
