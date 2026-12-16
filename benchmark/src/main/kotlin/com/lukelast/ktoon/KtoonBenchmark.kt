@@ -64,7 +64,7 @@ open class KtoonBenchmark {
     @Benchmark
     fun encodeKeyedTabular(): String = ktoon.encodeToString(metricsSerializer, data.services)
 
-    /** An array in the last column forces a fallback to list form (§9.2). */
+    /** An array in the last column forces a fallback to list form. */
     @Benchmark fun encodeListFallback(): String = ktoon.encodeToString(orderSerializer, data.orders)
 
     @Benchmark
