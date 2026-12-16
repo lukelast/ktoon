@@ -434,7 +434,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                     is Token.BlankLine -> {
                         if (
                             tryConsumeBlanksInSpan(
-                                scopeContinues = { nextNonBlankIsRow(rowIndent, delimiter) },
+                                scopeContinues = { nextNonBlankIsRow(rowIndent, header) },
                                 blankLine = token.line,
                             )
                         ) {
@@ -443,7 +443,15 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
                         break
                     }
                     is Token.Value -> {
-                        validateRowIndent(token.indent, rowIndent, header.indent, token.line)
+                        // A dedented line belongs to the enclosing scope, which decides whether
+                        // trailing content is allowed (§5).
+                        if (token.indent <= header.indent) break
+                        if (config.strictMode && token.indent != rowIndent) {
+                            throw KtoonValidationException(
+                                "Invalid row indentation: expected $rowIndent, got ${token.indent}",
+                                token.line,
+                            )
+                        }
                         advance()
                         markHeaderSpanStarted()
                         elements.add(
@@ -550,12 +558,13 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     /** True when the next non-blank token is another row of this tabular scope. */
-    private fun nextNonBlankIsRow(rowIndent: Int, delimiter: Char): Boolean {
+    private fun nextNonBlankIsRow(rowIndent: Int, header: Token.Header): Boolean {
+        val delimiter = header.delimiter.char
         var p = position
         while (p < tokens.size && tokens[p] is Token.BlankLine) p++
         return p < tokens.size &&
             when (val token = tokens[p]) {
-                is Token.Value -> true
+                is Token.Value -> token.indent > header.indent
                 is Token.Key -> token.indent == rowIndent && isRowLine(token.rawContent, delimiter)
                 is Token.Header ->
                     token.indent == rowIndent && isRowLine(token.rawContent, delimiter)
@@ -567,20 +576,6 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     /** Consumes every remaining token produced from source line [line]. */
     private fun skipTokensOnLine(line: Int) {
         while (position < tokens.size && tokens[position].line == line) position++
-    }
-
-    private fun validateRowIndent(indent: Int, rowIndent: Int, headerIndent: Int, line: Int) {
-        if (config.strictMode) {
-            if (indent != rowIndent) {
-                throw KtoonValidationException(
-                    "Invalid row indentation: expected $rowIndent, got $indent",
-                    line,
-                )
-            }
-        } else if (indent <= headerIndent) {
-            // Non-strict: a row must still be inside the header's scope
-            throw KtoonParsingException("Misplaced scalar line (missing colon?)", line)
-        }
     }
 
     /** Decodes one row of cells against the header's field list (§9.3). */

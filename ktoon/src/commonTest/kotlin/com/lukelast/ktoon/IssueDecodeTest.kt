@@ -75,6 +75,19 @@ class IssueDecodeTest {
     @Serializable data class TableRoot(val items: List<TwoInts>)
 
     @Test
+    fun `trailing text after a root table follows the root strictness setting`() {
+        val expected = Json.parseToJsonElement("""[{"id":1}]""")
+        for (separator in listOf("\n", "\n\n")) {
+            val input = "[1]{id}:\n  1${separator}loose"
+            assertEquals(expected, lenient.decodeToonToJson(input))
+            assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+        }
+        // A field's table ends here, but its enclosing object still requires a key.
+        assertFailsWith<KtoonException> { lenient.decodeToonToJson("items[1]{id}:\n  1\nloose") }
+        assertFailsWith<KtoonValidationException> { strict.decodeToonToJson("[1]{id}:\n      1") }
+    }
+
+    @Test
     fun `a blank line inside a started list item span errors in strict mode`() {
         // §12: the span starts at the item line, so a blank between a bare field and the next
         // sibling is inside it even though the item's own content had not begun.
