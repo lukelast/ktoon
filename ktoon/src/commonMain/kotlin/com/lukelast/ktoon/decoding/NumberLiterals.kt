@@ -65,19 +65,17 @@ internal fun exactIntegralValue(str: String): Long? {
         fracPart = str.substring(fracStart, i)
     }
 
-    var exponent = 0
-    if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
-        // An exponent too large for Int is far outside Long either way.
-        exponent = str.substring(i + 1).toIntOrNull() ?: return null
-    }
-
-    // Digits with the decimal point at `pointPos`, leading zeros dropped so the position reflects
-    // the value's real magnitude.
+    // Zero stays zero even when the exponent is too large to parse as an Int.
     val digits = intPart + fracPart
     var lead = 0
     while (lead < digits.length && digits[lead] == '0') lead++
     val significant = digits.substring(lead)
     if (significant.isEmpty()) return 0L
+
+    var exponent = 0
+    if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
+        exponent = str.substring(i + 1).toIntOrNull() ?: return null
+    }
     val pointPos = intPart.length + exponent - lead
 
     // Every digit after the point must be zero for the value to be a whole number.
@@ -117,16 +115,16 @@ internal fun exactUnsignedValue(str: String): ULong? {
         fracPart = str.substring(fracStart, i)
     }
 
-    var exponent = 0
-    if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
-        exponent = str.substring(i + 1).toIntOrNull() ?: return null
-    }
-
     val digits = intPart + fracPart
     var lead = 0
     while (lead < digits.length && digits[lead] == '0') lead++
     val significant = digits.substring(lead)
     if (significant.isEmpty()) return 0uL
+
+    var exponent = 0
+    if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
+        exponent = str.substring(i + 1).toIntOrNull() ?: return null
+    }
     val pointPos = intPart.length + exponent - lead
 
     for (j in maxOf(pointPos, 0) until significant.length) {

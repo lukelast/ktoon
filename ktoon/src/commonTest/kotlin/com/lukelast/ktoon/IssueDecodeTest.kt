@@ -344,6 +344,27 @@ class IssueDecodeTest {
     }
 
     @Test
+    fun `zero decodes as an integer even when the exponent exceeds Int range`() {
+        assertEquals(0, strict.decodeFromString<Int>("0e99999999999"))
+        assertEquals(0L, strict.decodeFromString<Long>("-0.00e-99999999999"))
+        assertEquals(0uL, strict.decodeFromString<ULong>("0.0E+2147483648"))
+    }
+
+    @Test
+    fun `integer map keys accept zero with an exponent outside Int range`() {
+        val input = "\"0e-2147483649\": zero"
+        assertEquals(mapOf(0 to "zero"), strict.decodeFromString<Map<Int, String>>(input))
+        assertEquals(mapOf(0u to "zero"), strict.decodeFromString<Map<UInt, String>>(input))
+    }
+
+    @Test
+    fun `a nonzero fraction with a huge negative exponent cannot decode as integer zero`() {
+        val tiny = "1e-99999999999"
+        assertFailsWith<KtoonDecodingException> { strict.decodeFromString<Long>(tiny) }
+        assertFailsWith<KtoonDecodingException> { strict.decodeFromString<ULong>(tiny) }
+    }
+
+    @Test
     fun `a fractional number is not truncated into an integer field`() {
         assertFailsWith<KtoonException> { strict.decodeFromString<OneInt>("value: 1.5") }
         assertEquals(OneInt(15), strict.decodeFromString("value: 1.5e1"))
