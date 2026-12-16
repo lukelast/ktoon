@@ -87,7 +87,7 @@ class KtoonDecodingException(message: String, cause: Throwable? = null) :
                     "Type mismatch at line $line: expected $expected, found $actual"
                 } else {
                     "Type mismatch: expected $expected, found $actual"
-                }
+                },
             )
 
         /** Creates a decoding exception for missing required field. */
@@ -97,7 +97,7 @@ class KtoonDecodingException(message: String, cause: Throwable? = null) :
                     "Missing required field '$fieldName' at line $line"
                 } else {
                     "Missing required field '$fieldName'"
-                }
+                },
             )
     }
 }

@@ -48,8 +48,8 @@ private val data =
                                 name = "Brake Pads",
                                 cost = 600.0,
                                 dateInstalled = "2023-05-20",
-                            )
+                            ),
                         ),
-                )
+                ),
             ),
     )

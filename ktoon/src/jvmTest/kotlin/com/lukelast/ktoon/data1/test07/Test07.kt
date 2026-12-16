@@ -77,7 +77,7 @@ private val data =
                     features = listOf("RWD", "CCMR Brakes", "Cofango"),
                     lapTimes =
                         listOf(
-                            LapTime(track = "Daytona", seconds = 112.5) // Single row tabular check
+                            LapTime(track = "Daytona", seconds = 112.5), // Single row tabular check
                         ),
                     modifications =
                         listOf(

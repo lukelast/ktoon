@@ -37,10 +37,11 @@ open class KtoonBenchmark {
     fun verifyFixtures() {
         check(
             encodeTabular()
-                .startsWith("[${data.logRows.size}]{id,level,service,message,durationMs,ok}:")
+                .startsWith("[${data.logRows.size}]{id,level,service,message,durationMs,ok}:"),
         )
         check(
-            encodeTabularNested().startsWith("[${data.readings.size}]{sensor,celsius,at{lat,lon}}:")
+            encodeTabularNested()
+                .startsWith("[${data.readings.size}]{sensor,celsius,at{lat,lon}}:"),
         )
         check(encodeKeyedTabular().startsWith("[${data.services.size}:]{p50,p95,p99,errors}:"))
         check(encodeListFallback().startsWith("[${data.orders.size}]:\n  - "))

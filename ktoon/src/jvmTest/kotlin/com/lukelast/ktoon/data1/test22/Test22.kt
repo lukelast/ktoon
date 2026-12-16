@@ -32,5 +32,5 @@ val data =
                 User(id = 2, name = "Bob", age = 25),
                 User(id = 3, name = "Charlie", age = 35),
                 User(id = 4, name = "Diana", age = 28),
-            )
+            ),
     )

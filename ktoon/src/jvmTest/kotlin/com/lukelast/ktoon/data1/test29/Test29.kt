@@ -47,7 +47,7 @@ val data =
                     listOf(
                         Point(x = 4, y = 0),
                         Point(x = 5, y = 0),
-                    )
+                    ),
                 ),
-            )
+            ),
     )

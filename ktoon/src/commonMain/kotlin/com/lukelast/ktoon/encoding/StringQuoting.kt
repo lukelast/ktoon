@@ -72,7 +72,7 @@ internal object StringQuoting {
         val index = str.indexOfUnpairedSurrogate()
         if (index != -1) {
             throw KtoonEncodingException(
-                "Unpaired surrogate ${str[index].toCodePointLabel()} cannot be encoded to TOON"
+                "Unpaired surrogate ${str[index].toCodePointLabel()} cannot be encoded to TOON",
             )
         }
     }

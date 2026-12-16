@@ -96,7 +96,7 @@ abstract class AbstractGoldenTest {
         if (process.exitValue() != 0 || !toon.isReadable()) {
             error(
                 "Golden regeneration failed (exit ${process.exitValue()}, requires npm). " +
-                    "Command: ${cmd.joinToString(" ")}"
+                    "Command: ${cmd.joinToString(" ")}",
             )
         }
         // The v4 CLI appends a trailing newline; goldens are stored without one.

@@ -102,7 +102,7 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
             decoder as? ToonValueSource
                 ?: throw KtoonDecodingException(
                     "KtoonJsonElementSerializer requires a Ktoon decoder, " +
-                        "got ${decoder::class.simpleName}"
+                        "got ${decoder::class.simpleName}",
                 )
         return source.currentToonValue().toJsonElement()
     }

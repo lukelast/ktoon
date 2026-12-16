@@ -100,7 +100,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
         if (i == 0) {
             malformed(
                 if (bracket.isEmpty()) "bracket segment without a length"
-                else "invalid bracket length"
+                else "invalid bracket length",
             )
         }
         val lengthStr = bracket.substring(0, i)
@@ -139,7 +139,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
         if (content.getOrNull(pos) != ':') {
             malformed(
                 if (fields == null) "unexpected content after bracket segment"
-                else "unexpected content after field list"
+                else "unexpected content after field list",
             )
         }
 

@@ -19,7 +19,7 @@ internal class MapKeyNames {
     fun claim(name: String): String {
         if (!used.add(name)) {
             throw KtoonEncodingException(
-                "Map keys collapsed to the same TOON property name '$name'"
+                "Map keys collapsed to the same TOON property name '$name'",
             )
         }
         return name

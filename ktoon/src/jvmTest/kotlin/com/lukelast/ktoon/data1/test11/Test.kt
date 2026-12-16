@@ -15,7 +15,7 @@ val data =
                 User(id = 1, name = "Alice", role = "admin", active = true),
                 User(id = 2, name = "Bob", role = "developer", active = true),
                 User(id = 3, name = "Charlie", role = "designer", active = false),
-            )
+            ),
     )
 
 @Serializable data class UsersResponse(val users: List<User>)

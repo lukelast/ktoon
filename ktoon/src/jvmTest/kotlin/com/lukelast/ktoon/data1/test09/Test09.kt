@@ -81,8 +81,8 @@ private val data =
                                 // Tests: Unicode characters -> Should be safe unquoted usually,
                                 // unless they contain delimiters.
                                 dateInstalled = "2025-01-01 🏁",
-                            )
+                            ),
                         ),
-                )
+                ),
             ),
     )

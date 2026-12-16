@@ -59,7 +59,7 @@ class IssueEncodeTest {
                         Double.POSITIVE_INFINITY to 1,
                         Double.NEGATIVE_INFINITY to 2,
                         Double.NaN to 3,
-                    )
+                    ),
                 )
         assertEquals("Infinity: 1\n\"-Infinity\": 2\nNaN: 3", nonFinite)
     }

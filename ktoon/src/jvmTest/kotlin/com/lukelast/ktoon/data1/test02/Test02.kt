@@ -41,7 +41,7 @@ val data =
                     ),
                 payment = PaymentDetails(method = "credit_card", last4 = "4242", amount = 269.94),
                 status = "shipped",
-            )
+            ),
     )
 
 @Serializable data class OrderRoot(val order: Order)

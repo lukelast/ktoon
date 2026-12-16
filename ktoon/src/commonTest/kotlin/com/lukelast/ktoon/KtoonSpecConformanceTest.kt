@@ -126,7 +126,7 @@ class KtoonSpecConformanceTest {
         assertEquals(
             mapOf("row" to mapOf("a" to "", "b" to "middle", "c" to "")),
             strict.decodeFromString<Map<String, Map<String, String>>>(
-                "[1:]{a,b,c}:\n  row: ,middle,"
+                "[1:]{a,b,c}:\n  row: ,middle,",
             ),
         )
     }

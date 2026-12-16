@@ -192,7 +192,7 @@ class KtoonCustomSerializerTest {
     fun `round trip with nested custom serializers`() {
         @Serializable
         data class Schedule(
-            val events: List<@Serializable(with = SimpleDateSerializer::class) SimpleDate>
+            val events: List<@Serializable(with = SimpleDateSerializer::class) SimpleDate>,
         )
 
         val ktoon = Ktoon()
@@ -203,7 +203,7 @@ class KtoonCustomSerializerTest {
                         SimpleDate(2025, 1, 1),
                         SimpleDate(2025, 6, 15),
                         SimpleDate(2025, 12, 31),
-                    )
+                    ),
             )
 
         val encoded = ktoon.encodeToString(original)

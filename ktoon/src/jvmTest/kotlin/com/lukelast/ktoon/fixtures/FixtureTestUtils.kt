@@ -128,7 +128,7 @@ fun currentFixtureTestName(): String {
         ?.methodName
         ?: error(
             "Unable to determine fixture test name from stack trace; " +
-                "ensure calls originate from $encodePackage or $decodePackage"
+                "ensure calls originate from $encodePackage or $decodePackage",
         )
 }
 
@@ -147,7 +147,7 @@ inline fun <reified T> assertTypedDecode(
     val ktoon =
         Ktoon(
             configuration =
-                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration()
+                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration(),
         )
     assertEquals(fixtureJson.decodeFromString<T>(expectedJson), ktoon.decodeFromString<T>(toon))
 }
@@ -160,7 +160,7 @@ inline fun <reified T> assertTypedDecodeError(
     val ktoon =
         Ktoon(
             configuration =
-                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration()
+                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration(),
         )
     assertFailsWith<KtoonException> { ktoon.decodeFromString<T>(toon) }
 }

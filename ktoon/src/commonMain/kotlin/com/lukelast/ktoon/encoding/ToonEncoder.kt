@@ -53,7 +53,7 @@ internal class ToonEncoder(
                 value,
                 StringQuoting.QuotingContext.ROOT_VALUE,
                 config.delimiter.char,
-            )
+            ),
         )
 
     override fun encodeInline(descriptor: SerialDescriptor): Encoder =
