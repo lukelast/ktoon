@@ -36,6 +36,63 @@ class IssueDecodeTest {
     @Serializable data class OneValue(val value: String)
 
     @Test
+    fun `hyphens in an object remain part of the key across blank lines`() {
+        val input = "outer:\n  a: 1\n\n  - b: 2\n\n  -  c: 3"
+        val expected = Json.parseToJsonElement("""{"outer":{"a":1,"- b":2,"-  c":3}}""")
+        for (toon in listOf(strict, lenient)) {
+            assertEquals(expected, toon.decodeToonToJson(input))
+        }
+    }
+
+    @Test
+    fun `hyphen keys can open nested objects and arrays`() {
+        val input = "outer:\n  - key:\n    - ids[2]: 1,2\n  - rows[1]{id}:\n    3"
+        val expected = """{"outer":{"- key":{"- ids":[1,2]},"- rows":[{"id":3}]}}"""
+        assertEquals(Json.parseToJsonElement(expected), strict.decodeToonToJson(input))
+    }
+
+    @Test
+    fun `hyphen keys support keyed tables and lists with nested arrays`() {
+        val input = "outer:\n  - rows[1:]{id}:\n    x: 1\n  - lists[1]:\n    - [2]: 2,3"
+        val expected = """{"outer":{"- rows":{"x":{"id":1}},"- lists":[[2,3]]}}"""
+        assertEquals(Json.parseToJsonElement(expected), strict.decodeToonToJson(input))
+    }
+
+    @Test
+    fun `a hyphen before a bracket preserves the space before the header`() {
+        val input = "outer:\n  - [2]: 1,2"
+        assertFailsWith<KtoonParsingException> { strict.decodeToonToJson(input) }
+        assertEquals(
+            Json.parseToJsonElement("""{"outer":{"- [2]":"1,2"}}"""),
+            lenient.decodeToonToJson(input),
+        )
+    }
+
+    @Test
+    fun `a misplaced list marker cannot overwrite a parent key`() {
+        for (separator in listOf("\n", "\n\n")) {
+            val input = "\"- b\": 0\nitems[1]:\n  - a: 1${separator}    - b: 2"
+            for (toon in listOf(strict, lenient)) {
+                assertFailsWith<KtoonException> { toon.decodeToonToJson(input) }
+            }
+        }
+    }
+
+    @Test
+    fun `hyphens inside list items are keys only in nested objects`() {
+        val input = "items[2]:\n  - outer:\n      - key: 1\n  - outer:"
+        val expected = """{"items":[{"outer":{"- key":1}},{"outer":{}}]}"""
+        assertEquals(Json.parseToJsonElement(expected), strict.decodeToonToJson(input))
+        assertFailsWith<KtoonException> {
+            strict.decodeToonToJson("items[1]:\n  - a: 1\n    - b: 2")
+        }
+        for (toon in listOf(strict, lenient)) {
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("outer:\n  -") }
+            assertFailsWith<KtoonException> { toon.decodeToonToJson("outer:\n  - foo") }
+        }
+    }
+
+    @Test
     fun `a dash-prefixed tabular row is a row and not a list item`() {
         // §5.2: outside a list scope a leading hyphen has no structural meaning.
         val rows = listOf(OneValue("- x"), OneValue("- y"))
