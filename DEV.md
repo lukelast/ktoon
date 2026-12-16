@@ -31,8 +31,28 @@ ktoon/src/
 
 ## Benchmarks
 
-- `./gradlew :benchmark:benchmark` — run all kotlinx-benchmark targets
-- Reports: HTML/JSON under `benchmark/build/reports/benchmarks/`
+- `./gradlew :benchmark:smokeBenchmark` — run every case briefly in CI. Ignore its timings.
+- `./gradlew :benchmark:devBenchmark` — check how a change affects typical encoding workloads.
+- `./gradlew :benchmark:stressBenchmark` — look for slowdowns or excessive allocations on unusually wide or deep inputs.
+- `./gradlew :benchmark:compareBenchmark` — compare three libraries on the same data, with three JVM forks per library.
+
+Check the JMH error margin before drawing conclusions from small timing changes.
+Dev and stress also report bytes allocated per operation under `gc.alloc.rate.norm`.
+Find JSON reports under `benchmark/build/reports/benchmarks/`.
+
+### Running individual benchmarks
+
+Build the standalone JAR once, then run the example you need.
+
+```sh
+./gradlew :benchmark:mainBenchmarkJar --no-configuration-cache
+
+# Profile quoted string encoding with Java Flight Recorder.
+java -jar benchmark/build/benchmarks/main/jars/benchmark-main-jmh-JMH.jar encodeQuotedStrings -f 1 -prof "jfr:dir=benchmark/build/jfr"
+
+# Measure the quoting decision in isolation.
+java -jar benchmark/build/benchmarks/main/jars/benchmark-main-jmh-JMH.jar StringQuotingBenchmark -f 1 -wi 3 -w 1s -i 5 -r 1s
+```
 
 ## Demo apps
 

@@ -1,82 +1,94 @@
 package com.lukelast.ktoon
 
-import br.com.vexpera.ktoon.Toon
-import dev.toonformat.jtoon.JToon
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
-import kotlinx.benchmark.Measurement
 import kotlinx.benchmark.Mode
 import kotlinx.benchmark.OutputTimeUnit
 import kotlinx.benchmark.Scope
 import kotlinx.benchmark.Setup
 import kotlinx.benchmark.State
-import kotlinx.benchmark.Warmup
-import kotlinx.serialization.Serializable
-import org.instancio.Instancio
-import org.instancio.settings.Keys
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
-// Shape of the generated benchmark payload: fixed so runs are comparable.
-private const val COLLECTION_SIZE = 200
-private const val MIN_STRING_LENGTH = 25
-private const val MAX_STRING_LENGTH = 50
-private const val MIN_LONG_VALUE = 100L
-
+/** Build inputs and resolve serializers before timing the public encoding methods. */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(BenchmarkTimeUnit.MICROSECONDS)
-@Warmup(iterations = 2, time = 2, timeUnit = BenchmarkTimeUnit.SECONDS)
-@Measurement(iterations = 4, time = 2, timeUnit = BenchmarkTimeUnit.SECONDS)
+@Suppress("TooManyFunctions") // Each workload needs its own JMH result.
 open class KtoonBenchmark {
-    private lateinit var data: BenchmarkData
     private val ktoon = Ktoon.Default
+    private val data = KtoonBenchmarkData()
 
+    private val configSerializer = ServerConfig.serializer()
+    private val reportSerializer = ServiceReport.serializer()
+    private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
+    private val logRowSerializer = ListSerializer(LogRow.serializer())
+    private val readingSerializer = ListSerializer(Reading.serializer())
+    private val metricsSerializer = MapSerializer(String.serializer(), Metrics.serializer())
+    private val orderSerializer = ListSerializer(Order.serializer())
+    private val seriesSerializer = Series.serializer()
+    private val stringListSerializer = ListSerializer(String.serializer())
+    private val numberListSerializer = ListSerializer(Double.serializer())
+
+    /** Fail the smoke run if a fixture silently switches to a different output form. */
     @Setup
-    fun setup() {
-        data =
-            Instancio.of(BenchmarkData::class.java)
-                .withSeed(0)
-                .withSetting(Keys.COLLECTION_MIN_SIZE, COLLECTION_SIZE)
-                .withSetting(Keys.COLLECTION_MAX_SIZE, COLLECTION_SIZE)
-                .withSetting(Keys.STRING_MIN_LENGTH, MIN_STRING_LENGTH)
-                .withSetting(Keys.STRING_MAX_LENGTH, MAX_STRING_LENGTH)
-                .withSetting(Keys.LONG_MIN, MIN_LONG_VALUE)
-                .withSetting(Keys.LONG_MAX, Int.MAX_VALUE.toLong())
-                .create()
+    fun verifyFixtures() {
+        check(
+            encodeTabular()
+                .startsWith("[${data.logRows.size}]{id,level,service,message,durationMs,ok}:")
+        )
+        check(
+            encodeTabularNested().startsWith("[${data.readings.size}]{sensor,celsius,at{lat,lon}}:")
+        )
+        check(encodeKeyedTabular().startsWith("[${data.services.size}:]{p50,p95,p99,errors}:"))
+        check(encodeListFallback().startsWith("[${data.orders.size}]:\n  - "))
+        val report = encodeMixedDocument()
+        check(encodeJsonString() == report)
+        check(encodeJsonElement() == report)
     }
 
-    @Benchmark
-    @Warmup(iterations = 4, time = 2, timeUnit = BenchmarkTimeUnit.SECONDS)
-    @Measurement(iterations = 10, time = 6, timeUnit = BenchmarkTimeUnit.SECONDS)
-    //    @org.openjdk.jmh.annotations.Fork(value = 1, jvmArgsAppend = [JFR_ARGS])
-    fun benchmarkKtoon(): String {
-        return ktoon.encodeToString(data)
-    }
+    @Benchmark fun encodeSmallObject(): String = ktoon.encodeToString(configSerializer, data.server)
 
     @Benchmark
-    fun benchmarkJtoon(): String {
-        return JToon.encode(data)
-    }
+    fun encodeMixedDocument(): String = ktoon.encodeToString(reportSerializer, data.report)
+
+    @Benchmark fun encodeMap(): String = ktoon.encodeToString(mapSerializer, data.labels)
+
+    @Benchmark fun encodeTabular(): String = ktoon.encodeToString(logRowSerializer, data.logRows)
 
     @Benchmark
-    fun benchmarkToonKotlin(): String {
-        return Toon.encode(data)
-    }
+    fun encodeTabularNested(): String = ktoon.encodeToString(readingSerializer, data.readings)
+
+    @Benchmark
+    fun encodeKeyedTabular(): String = ktoon.encodeToString(metricsSerializer, data.services)
+
+    /** An array in the last column forces a fallback to list form. */
+    @Benchmark fun encodeListFallback(): String = ktoon.encodeToString(orderSerializer, data.orders)
+
+    @Benchmark
+    fun encodeInlineArrays(): String = ktoon.encodeToString(seriesSerializer, data.series)
+
+    @Benchmark
+    fun encodePlainStrings(): String = ktoon.encodeToString(stringListSerializer, data.plainStrings)
+
+    @Benchmark
+    fun encodeQuotedStrings(): String =
+        ktoon.encodeToString(stringListSerializer, data.quotedStrings)
+
+    @Benchmark
+    fun encodeUnicodeStrings(): String =
+        ktoon.encodeToString(stringListSerializer, data.unicodeStrings)
+
+    @Benchmark
+    fun encodeNumbers(): String = ktoon.encodeToString(numberListSerializer, data.numbers)
+
+    @Benchmark
+    fun encodeScientificNumbers(): String =
+        ktoon.encodeToString(numberListSerializer, data.scientificNumbers)
+
+    @Benchmark fun encodeJsonString(): String = ktoon.encodeJsonToToon(data.jsonString)
+
+    @Benchmark fun encodeJsonElement(): String = ktoon.encodeJsonToToon(data.jsonElement)
 }
-
-@Serializable
-data class BenchmarkData(
-    val name: String,
-    val id: Long,
-    val items: List<String>,
-    val nested: NestedData,
-    val moreItems: List<Long>,
-    val rows: List<Row>,
-)
-
-@Serializable data class Row(val id: Long, val active: Boolean, val name: String, val value: String)
-
-@Serializable data class NestedData(val description: String, val active: Boolean, val score: Double)
-
-private const val JFR_ARGS =
-    "-XX:StartFlightRecording=filename=../benchmark.jfr,settings=profile,dumponexit=true,jdk.ExecutionSample#period=2ms"
