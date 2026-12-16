@@ -116,7 +116,7 @@ ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 | [Multiplatform](demo-kmp/) (JVM) | `./gradlew :demo-kmp:jvmRun` |
 | [Multiplatform](demo-kmp/) (Node.js) | `./gradlew :demo-kmp:jsNodeDevelopmentRun` |
 
-Both demos print JSON and the same TOON output.
+Both demos print JSON and the following TOON.
 
 ```text
 name: Tech Corp
@@ -127,6 +127,8 @@ employees[5]{id,name,role}:
   4,Dana,user
   5,Eve,guest
 ```
+
+The JVM-only demo also shows a keyed table with nested fields.
 
 ## Development
 See the [development guide](DEV.md) for how to do development.

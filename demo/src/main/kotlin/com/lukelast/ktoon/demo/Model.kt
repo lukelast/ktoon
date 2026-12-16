@@ -9,4 +9,6 @@ data class ParentCompany(val name: String, val leader: Ceo, val organizations: L
 
 @Serializable data class Company(val name: String, val employees: List<User>)
 
+@Serializable data class Team(val project: String, val lead: User)
+
 @Serializable data class User(val id: Int, val name: String, val role: String)
