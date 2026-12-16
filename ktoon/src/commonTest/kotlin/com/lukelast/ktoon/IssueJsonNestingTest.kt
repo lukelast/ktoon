@@ -9,10 +9,54 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Regression tests for the encoding nesting budget reported in `.workflow/issues`. */
+/** Regression tests for the shared encoding and decoding nesting limit. */
 class IssueJsonNestingTest {
 
     private val ktoon = Ktoon()
+
+    private fun assertDepth(input: String, depth: Int, line: Int) {
+        val atLimit = Ktoon { maxNestingDepth = depth }
+        val tree = atLimit.decodeToonToJson(input)
+        atLimit.encodeJsonToToon(tree)
+
+        for (strict in listOf(true, false)) {
+            val shallow = Ktoon {
+                maxNestingDepth = depth - 1
+                strictMode = strict
+            }
+            val error =
+                assertFailsWith<KtoonParsingException>(input) { shallow.decodeToonToJson(input) }
+            assertEquals(line, error.line, input)
+            assertFailsWith<KtoonEncodingException>(input) { shallow.encodeJsonToToon(tree) }
+        }
+    }
+
+    @Test
+    fun `tabular rows and keyed entries each count as an object`() {
+        assertDepth("[2]{id}:\n  1\n  2", depth = 2, line = 2)
+        assertDepth("[1:]{id}:\n  first: 1", depth = 2, line = 2)
+    }
+
+    @Test
+    fun `field groups count towards the enclosing document depth`() {
+        assertDepth("rows[1]{a{b{c}}}:\n  1", depth = 5, line = 2)
+        assertDepth("rows[1:]{a{b}}:\n  first: 1", depth = 4, line = 2)
+    }
+
+    @Test
+    fun `empty containers count in object fields and list items`() {
+        assertDepth("a: []", depth = 2, line = 1)
+        assertDepth("a:", depth = 2, line = 1)
+        assertDepth("[1]:\n  - []", depth = 2, line = 2)
+        assertDepth("[1]:\n  -", depth = 2, line = 2)
+    }
+
+    @Test
+    fun `empty tables have no row objects to count`() {
+        val shallow = Ktoon { maxNestingDepth = 1 }
+        assertEquals(JsonArray(emptyList()), shallow.decodeToonToJson("[0]{id}:"))
+        assertEquals(JsonObject(emptyMap()), shallow.decodeToonToJson("[0:]{id}:"))
+    }
 
     private fun nestedArrays(levels: Int): JsonElement {
         var element: JsonElement = JsonPrimitive(1)

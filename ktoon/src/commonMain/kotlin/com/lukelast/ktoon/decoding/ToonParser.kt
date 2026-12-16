@@ -102,7 +102,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     fun readRoot(): ToonValue {
-        if (peek() == null) return ToonValue.Object(emptyMap())
+        if (peek() == null) return readEmptyObject(line = 1)
         val first = takeLine(0)
         val result = readValue(first, first.content, isItem = false)
         peek()?.let { throw KtoonParsingException("Unexpected content after root value", it.line) }
@@ -129,7 +129,11 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     private fun readScalar(content: String, line: Int): ToonValue =
-        if (content == "[]") ToonValue.Array(emptyList()) else parsePrimitive(content, line)
+        if (content == "[]") withNesting(line) { ToonValue.Array(emptyList()) }
+        else parsePrimitive(content, line)
+
+    private fun readEmptyObject(line: Int): ToonValue.Object =
+        withNesting(line) { ToonValue.Object(emptyMap()) }
 
     private fun readObject(depth: Int, first: LineValue, line: Int): ToonValue.Object =
         withNesting(line) {
@@ -155,7 +159,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
             is LineValue.Key -> {
                 val key = unquote(field.name, line)
                 val value =
-                    if (field.inlineValue.isEmpty()) readNestedObject(depth)
+                    if (field.inlineValue.isEmpty()) readNestedObject(depth, line)
                     else readScalar(field.inlineValue, line)
                 insertProperty(properties, key, value, line)
             }
@@ -172,8 +176,8 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         }
     }
 
-    private fun readNestedObject(parent: Int): ToonValue.Object {
-        if ((peek()?.depth ?: -1) <= parent) return ToonValue.Object(emptyMap())
+    private fun readNestedObject(parent: Int, line: Int): ToonValue.Object {
+        if ((peek()?.depth ?: -1) <= parent) return readEmptyObject(line)
         val token = takeLine(childDepth(parent))
         val first = ToonLineLexer(config, token.line).classify(token.content)
         return readObject(token.depth, first, token.line)
@@ -272,7 +276,7 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
     }
 
     private fun readListItem(token: Token): ToonValue {
-        if (token.content == "-") return ToonValue.Object(emptyMap())
+        if (token.content == "-") return readEmptyObject(token.line)
         if (!token.content.startsWith("- ")) {
             throw KtoonParsingException("Expected a list item", token.line)
         }
@@ -320,23 +324,23 @@ internal class ToonParser(private val tokens: List<Token>, private val config: K
         cells: List<ToonValue>,
         cursor: IntArray,
         line: Int,
-    ): ToonValue.Object {
-        val properties = mutableMapOf<String, ToonValue>()
-        for ((name1, group) in fields) {
-            val name = unquote(name1, line)
-            val value =
-                if (group == null) {
-                    cells[cursor[0]++]
-                } else {
-                    buildRowObject(group, cells, cursor, line)
-                }
-            // Duplicate field names apply last-write-wins in non-strict mode (§9.3); strict mode
-            // already rejected them from the header line alone. A plain put keeps the first
-            // document position, matching the reference implementation.
-            properties[name] = value
+    ): ToonValue.Object =
+        withNesting(line) {
+            val properties = mutableMapOf<String, ToonValue>()
+            for ((name1, group) in fields) {
+                val name = unquote(name1, line)
+                val value =
+                    if (group == null) {
+                        cells[cursor[0]++]
+                    } else {
+                        buildRowObject(group, cells, cursor, line)
+                    }
+                // Strict mode rejects duplicate fields in the header. In non-strict mode the
+                // last value wins while the key keeps its first position (§9.3).
+                properties[name] = value
+            }
+            ToonValue.Object(properties)
         }
-        return ToonValue.Object(properties)
-    }
 
     /** §9.3/§14.2: repeated field names within one field list are a strict-mode header defect. */
     private fun validateFieldNames(fields: List<FieldNode>, line: Int) {
