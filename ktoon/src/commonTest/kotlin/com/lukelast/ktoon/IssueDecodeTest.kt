@@ -1,5 +1,6 @@
 package com.lukelast.ktoon
 
+import kotlin.jvm.JvmInline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -42,6 +43,26 @@ class IssueDecodeTest {
     }
 
     @Serializable data class TwoInts(val a: Int, val b: Int)
+
+    @Serializable @JvmInline value class Inventory(val counts: Map<String, Int>)
+
+    @Test
+    fun `a root array cannot supply positional fields to a class or map`() {
+        for (toon in listOf(strict, lenient)) {
+            assertFailsWith<KtoonDecodingException> { toon.decodeFromString<TwoInts>("[2]: 1,2") }
+            assertFailsWith<KtoonDecodingException> {
+                toon.decodeFromString<Map<String, Int>>("[4]: a,1,b,2")
+            }
+        }
+    }
+
+    @Test
+    fun `an inline class wrapping a map round trips at the root`() {
+        val inventory = Inventory(mapOf("bolts" to 120, "nuts" to 45))
+        val text = strict.encodeToString(inventory)
+        assertEquals("bolts: 120\nnuts: 45", text)
+        assertEquals(inventory, strict.decodeFromString<Inventory>(text))
+    }
 
     @Serializable data class BlankItem(val a: Map<String, String> = emptyMap(), val b: Int = 0)
 
