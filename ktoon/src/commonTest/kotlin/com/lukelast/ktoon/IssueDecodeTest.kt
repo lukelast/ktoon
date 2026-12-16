@@ -253,6 +253,19 @@ class IssueDecodeTest {
     @Serializable data class OneBoolean(val value: Boolean)
 
     @Test
+    fun `quoted booleans are string values even in non-strict mode`() {
+        for (toon in listOf(strict, lenient)) {
+            val input = "value: \"true\""
+            assertEquals(OneValue("true"), toon.decodeFromString<OneValue>(input))
+            assertFailsWith<KtoonDecodingException> { toon.decodeFromString<OneBoolean>(input) }
+            assertFailsWith<KtoonDecodingException> { toon.decodeFromString<Boolean>("\"false\"") }
+            assertFailsWith<KtoonDecodingException> {
+                toon.decodeFromString<Map<String, Boolean>>("enabled: \"true\"")
+            }
+        }
+    }
+
+    @Test
     fun `a string that is not a boolean literal does not decode as false`() {
         for (ktoon in listOf(strict, lenient)) {
             for (token in listOf("yes", "no", "TRUE", "\"maybe\"")) {

@@ -88,11 +88,10 @@ internal class ToonPrimitiveDecoder(
     }
 
     override fun decodeBoolean(): Boolean {
-        return when (value) {
-            is ToonValue.Boolean -> value.value
-            // §2/§4: only the lowercase literals are booleans. `toBoolean` would turn every other
-            // token into false, inventing a value the document never carried.
-            is ToonValue.String ->
+        return when {
+            value is ToonValue.Boolean -> value.value
+            // §4 keeps quoted values as strings. Only map keys are always textual.
+            value is ToonValue.String && isMapKey ->
                 value.value.toBooleanStrictOrNull()
                     ?: throw KtoonDecodingException("Cannot parse '${value.value}' as Boolean")
             else ->
