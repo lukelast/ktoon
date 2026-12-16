@@ -90,6 +90,15 @@ class IssueLexerTest {
     }
 
     @Test
+    fun `tabs on otherwise blank lines are indentation in strict mode`() {
+        for (line in listOf("\t", "\t\t", "\t ", " \t")) {
+            val input = "a: one\n$line\nb: two"
+            assertFailsWith<KtoonParsingException> { strict.decodeToonToJson(input) }
+            assertEquals(TwoStrings("one", "two"), lenient.decodeFromString<TwoStrings>(input))
+        }
+    }
+
+    @Test
     fun `a tab used as indentation is still an error`() {
         assertFailsWith<KtoonException> { strict.decodeFromString<TwoStrings>("\ta: 1\nb: 2") }
         assertFailsWith<KtoonException> {

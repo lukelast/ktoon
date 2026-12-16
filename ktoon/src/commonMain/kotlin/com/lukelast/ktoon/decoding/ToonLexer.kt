@@ -57,18 +57,15 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
             return
         }
 
-        // Emit blank line token. Only indentation characters are blank here; other Unicode
-        // whitespace such as NBSP remains token content (§12).
-        if (line.all { it == ' ' || it == '\t' }) {
-            tokens.add(Token.BlankLine(currentLine))
-            return
-        }
-
-        // Count leading spaces for indentation
+        // Validate indentation before treating a whitespace-only line as blank (§12).
         val indent = countIndentation(line)
         // §12: only spaces and, in non-strict mode, leading indentation tabs are indentation.
         // Other Unicode whitespace (for example NBSP) is token content and must be preserved.
         val trimmed = line.trimStart(' ', '\t')
+        if (trimmed.isEmpty()) {
+            tokens.add(Token.BlankLine(currentLine))
+            return
+        }
 
         // Check for dash (list-item marker). Trailing spaces are already stripped, so a hyphen
         // followed only by spaces has become the bare marker "-" (§12).
