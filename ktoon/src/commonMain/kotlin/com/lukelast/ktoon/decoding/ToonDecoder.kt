@@ -187,7 +187,8 @@ internal class ToonPrimitiveDecoder(
         return when {
             value is ToonValue.Number -> value.value
             value is ToonValue.String && isMapKey ->
-                value.value.toDoubleOrNull()
+                (if (matchesNumberGrammar(value.value)) parseDecimalDouble(value.value)
+                else value.value.toDoubleOrNull())
                     ?: throw KtoonDecodingException("Cannot parse '${value.value}' as number")
             else ->
                 throw KtoonDecodingException.typeMismatch(

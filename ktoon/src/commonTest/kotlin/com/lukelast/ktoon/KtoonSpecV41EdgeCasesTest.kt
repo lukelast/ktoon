@@ -6,10 +6,7 @@ import kotlin.test.assertFailsWith
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * Spec 4.1 edge cases verified directly against the normative text and the reference
- * implementation, beyond what the fixture suite covers.
- */
+/** Regression cases introduced with TOON 4.1, updated for the current decoding rules. */
 class KtoonSpecV41EdgeCasesTest {
 
     private val strict = Ktoon()
@@ -32,11 +29,11 @@ class KtoonSpecV41EdgeCasesTest {
     }
 
     @Test
-    fun `tab between key and bracket segment errors in strict mode and falls through in non-strict`() {
+    fun `tab between key and bracket segment errors in both modes`() {
         @Serializable data class Root(@SerialName("foo\t[2]") val v: String)
 
         assertFailsWith<KtoonException> { strict.decodeFromString<Root>("foo\t[2]: 1,2") }
-        assertEquals(Root(v = "1,2"), lenient.decodeFromString<Root>("foo\t[2]: 1,2"))
+        assertFailsWith<KtoonException> { lenient.decodeFromString<Root>("foo\t[2]: 1,2") }
     }
 
     @Test
@@ -48,13 +45,13 @@ class KtoonSpecV41EdgeCasesTest {
     }
 
     @Test
-    fun `inline content on a fields-bearing header errors in strict mode and falls through in non-strict`() {
+    fun `inline content on a fields-bearing header errors in both modes`() {
         @Serializable data class Tabular(val items: List<TwoInts>)
 
         @Serializable data class Fallback(@SerialName("items[2]{a,b}") val v: String)
 
         assertFailsWith<KtoonException> { strict.decodeFromString<Tabular>("items[2]{a,b}: 1,2") }
-        assertEquals(Fallback(v = "1,2"), lenient.decodeFromString<Fallback>("items[2]{a,b}: 1,2"))
+        assertFailsWith<KtoonException> { lenient.decodeFromString<Fallback>("items[2]{a,b}: 1,2") }
     }
 
     @Serializable data class IntAndString(val a: Int, val b: String)

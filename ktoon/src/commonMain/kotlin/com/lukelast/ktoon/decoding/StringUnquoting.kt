@@ -13,9 +13,6 @@ private const val HEX_RADIX = 16
 private const val MIN_SURROGATE = 0xD800
 private const val MAX_SURROGATE = 0xDFFF
 
-/** First character allowed to appear literally; C0 controls below it must be escaped (§7.1). */
-private const val FIRST_LITERAL_CHAR = 0x20
-
 /**
  * Unescapes a quoted token per §7.1, or returns the input unchanged when it is not quoted.
  *
@@ -105,17 +102,6 @@ internal fun unquote(str: String, line: Int = -1, column: Int = -1): String {
                 return sb.toString()
             }
             else -> {
-                // §7.1 quoted-char excludes literal C0 controls other than HTAB. Those values
-                // must use one of the short escapes or a \uXXXX escape.
-                if (c.code < FIRST_LITERAL_CHAR && c != '\t') {
-                    val codePoint =
-                        c.code.toString(HEX_RADIX).uppercase().padStart(UNICODE_ESCAPE_DIGITS, '0')
-                    throw KtoonParsingException(
-                        "Unescaped control character U+$codePoint",
-                        line,
-                        offsetColumn(column, i),
-                    )
-                }
                 sb.append(c)
                 i++
             }

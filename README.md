@@ -1,7 +1,7 @@
 # ktoon
 [![Maven Central](https://img.shields.io/maven-central/v/com.lukelast.ktoon/ktoon)](https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon)
 [![.github/workflows/gradle.yml](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml/badge.svg)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
-[![SPEC v4.1.1](https://img.shields.io/badge/ToonSpec-v4.1.1-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.1.1/SPEC.md)
+[![SPEC v4.4.0](https://img.shields.io/badge/ToonSpec-v4.4.0-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
 ![Kotlin](https://img.shields.io/badge/Java-17+-yellow?logo=java)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -15,7 +15,7 @@ To learn about the TOON format and why you should use it read the official websi
 
 ## Features
 
-- **Full TOON 4.1.1 Spec Support** - Complete implementation of the TOON format specification, including tabular arrays with nested field groups, the keyed tabular form, comment-line stripping, and delimiters. Validated against the official spec fixture suite; 1,100+ tests.
+- **TOON 4.4** - Supports tabular arrays, nested field groups, keyed tables, comments, and all three delimiters. Tested against the official fixture suite.
 - **Kotlin Multiplatform** - Supports JVM, Android, JavaScript, WebAssembly, and native targets (iOS, macOS, Linux, Windows).
 - **Maven Central** - Published to Maven Central for easy dependency management with Gradle and Maven.
 - **Fully Featured**
@@ -94,7 +94,19 @@ fun main() {
 
 ## Spec conformance notes
 
-ktoon targets `toon-spec: 4.1`. Known deviations from the spec:
+ktoon targets [TOON 4.4](SPEC.md). Strict mode is on by default.
+
+With `strictMode = false`, the decoder applies the five recoveries in [§14.4](SPEC.md#144-non-strict-recoveries).
+It accepts count mismatches, keeps the last value for duplicate keys, tolerates tabs and partial
+indentation, ignores blank lines, and lets the first line of a nested scope set a deeper level.
+Malformed headers, inconsistent row widths, and trailing content still cause errors.
+
+Integer types retain their exact values. Floating-point values use the shortest digits that round
+back to the original precision. JSON conversion preserves numeric literals beyond `Long` precision.
+On decode, numbers outside the finite `Double` range become strings. Typed floating-point
+decoding uses the host precision and can round very small values to zero.
+
+Known deviations from the spec:
 
 - **`sortFields = true`** (opt-in, off by default): emits object fields in sorted order rather
   than the encounter order the spec requires.

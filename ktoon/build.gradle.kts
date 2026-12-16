@@ -1,6 +1,10 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+@file:OptIn(
+    org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class,
+    org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class,
+)
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -13,16 +17,27 @@ plugins {
 
 ktfmt { kotlinLangStyle() }
 
-// `detekt` is an empty lifecycle task in KMP; the two JVM compilation tasks cover every source
-// file once with type resolution. Non-JVM source sets need their detekt<Name>SourceSet added.
-tasks.named("detekt") { dependsOn(tasks.named("detektMainJvm"), tasks.named("detektTestJvm")) }
+// The JVM compilation covers shared sources and nonWasmMain. Check the Wasm parser separately.
+tasks.named("detekt") {
+    dependsOn(
+        tasks.named("detektMainJvm"),
+        tasks.named("detektTestJvm"),
+        tasks.named("detektWasmJsMainSourceSet"),
+    )
+}
 
 group = "com.lukelast.ktoon"
 
 version = providers.gradleProperty("version").orElse("0.0.0-SNAPSHOT").get()
 
 kotlin {
-    applyDefaultHierarchyTemplate()
+    applyDefaultHierarchyTemplate {
+        common {
+            group("nonWasm") {
+                withCompilations { it.target.platformType != KotlinPlatformType.wasm }
+            }
+        }
+    }
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
         testRuns["test"].executionTask.configure {

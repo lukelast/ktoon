@@ -81,7 +81,7 @@ class Ktoon(
      * @return The decoded value
      * @throws KtoonDecodingException if decoding fails
      * @throws KtoonParsingException if parsing fails
-     * @throws KtoonValidationException if validation fails (in strict mode)
+     * @throws KtoonValidationException if validation fails
      */
     // Public entry point: KtoonException passes through, anything else is wrapped so callers only
     // ever see this library's exception type.

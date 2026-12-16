@@ -62,52 +62,49 @@ class IssueDecodeTest {
     fun `a hyphen before a bracket preserves the space before the header`() {
         val input = "outer:\n  - [2]: 1,2"
         assertFailsWith<KtoonParsingException> { strict.decodeToonToJson(input) }
-        assertEquals(
-            Json.parseToJsonElement("""{"outer":{"- [2]":"1,2"}}"""),
-            lenient.decodeToonToJson(input),
-        )
+        assertFailsWith<KtoonParsingException> { lenient.decodeToonToJson(input) }
     }
 
     @Test
-    fun `lenient objects accept over-indented hyphen keys like ordinary keys`() {
-        for (prefix in listOf("", "  a: 0\n", "  a: 0\n\n")) {
-            val input = "outer:\n${prefix}    - key: 1"
-            val quoted = "outer:\n${prefix}    \"- key\": 1"
-            assertEquals(lenient.decodeToonToJson(quoted), lenient.decodeToonToJson(input))
-            assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+    fun `only a first hyphen key can establish a deeper object scope`() {
+        val input = "outer:\n    - key: 1"
+        assertEquals(
+            lenient.decodeToonToJson("outer:\n    \"- key\": 1"),
+            lenient.decodeToonToJson(input),
+        )
+        assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
+        for (separator in listOf("\n", "\n\n")) {
+            assertFailsWith<KtoonException> {
+                lenient.decodeToonToJson("outer:\n  a: 0${separator}    - key: 1")
+            }
         }
     }
 
     @Test
-    fun `blank lines preserve over-indented key and header shaped rows in lenient tables`() {
+    fun `blank lines cannot reset the adopted row depth`() {
         for (cell in listOf("y: z", "y[1]: z")) {
-            val expected = Json.parseToJsonElement("""[{"a":1,"b":"x"},{"a":2,"b":"$cell"}]""")
             for (separator in listOf("\n", "\n\n")) {
                 val input = "[2]{a,b}:\n  1,x${separator}    2,$cell"
-                assertEquals(expected, lenient.decodeToonToJson(input))
+                assertFailsWith<KtoonException> { lenient.decodeToonToJson(input) }
                 assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
             }
         }
     }
 
     @Test
-    fun `a misplaced list marker cannot overwrite a parent key`() {
-        for (separator in listOf("\n", "\n\n")) {
-            val input = "\"- b\": 0\nitems[1]:\n  - a: 1${separator}    - b: 2"
-            for (toon in listOf(strict, lenient)) {
-                assertFailsWith<KtoonException> { toon.decodeToonToJson(input) }
-            }
+    fun `a hyphen key at field depth belongs to the list item`() {
+        val input = "\"- b\": 0\nitems[1]:\n  - a: 1\n    - b: 2"
+        val expected = Json.parseToJsonElement("""{"- b":0,"items":[{"a":1,"- b":2}]}""")
+        for (toon in listOf(strict, lenient)) {
+            assertEquals(expected, toon.decodeToonToJson(input))
         }
     }
 
     @Test
-    fun `hyphens inside list items are keys only in nested objects`() {
+    fun `hyphens inside list items can also be nested object keys`() {
         val input = "items[2]:\n  - outer:\n      - key: 1\n  - outer:"
         val expected = """{"items":[{"outer":{"- key":1}},{"outer":{}}]}"""
         assertEquals(Json.parseToJsonElement(expected), strict.decodeToonToJson(input))
-        assertFailsWith<KtoonException> {
-            strict.decodeToonToJson("items[1]:\n  - a: 1\n    - b: 2")
-        }
         for (toon in listOf(strict, lenient)) {
             assertFailsWith<KtoonException> { toon.decodeToonToJson("outer:\n  -") }
             assertFailsWith<KtoonException> { toon.decodeToonToJson("outer:\n  - foo") }
@@ -157,10 +154,9 @@ class IssueDecodeTest {
     fun `a dedented scalar after a list item belongs to the enclosing scope`() {
         for (item in listOf("a: 1", "a:\n      b: 1", "a:", "a:\n      b:")) {
             val list = "[1]:\n  - $item"
-            val expected = strict.decodeToonToJson(list)
             for (separator in listOf("\n", "\n\n")) {
                 val input = "$list${separator}loose"
-                assertEquals(expected, lenient.decodeToonToJson(input))
+                assertFailsWith<KtoonException> { lenient.decodeToonToJson(input) }
                 assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
             }
         }
@@ -177,11 +173,10 @@ class IssueDecodeTest {
     }
 
     @Test
-    fun `trailing text after a root table follows the root strictness setting`() {
-        val expected = Json.parseToJsonElement("""[{"id":1}]""")
+    fun `trailing text after a root table errors in both modes`() {
         for (separator in listOf("\n", "\n\n")) {
             val input = "[1]{id}:\n  1${separator}loose"
-            assertEquals(expected, lenient.decodeToonToJson(input))
+            assertFailsWith<KtoonException> { lenient.decodeToonToJson(input) }
             assertFailsWith<KtoonException> { strict.decodeToonToJson(input) }
         }
         // A field's table ends here, but its enclosing object still requires a key.
@@ -412,6 +407,10 @@ class IssueDecodeTest {
             mapOf(1 to "one", 2 to "two"),
             strict.decodeFromString<Map<Int, String>>("\"1\": one\n\"2\": two"),
         )
+        assertEquals(
+            mapOf(Double.fromBits(60L) to "tiny"),
+            strict.decodeFromString<Map<Double, String>>("\"2.96e-322\": tiny"),
+        )
     }
 
     @Serializable data class OneDouble(val value: Double)
@@ -462,8 +461,6 @@ class IssueDecodeTest {
 
     @Test
     fun `content a root object could not read is not silently dropped`() {
-        // §5: a root object extends to the last line, so the non-strict allowance for trailing
-        // content after a root array or keyed root object does not apply to it.
         assertFailsWith<KtoonException> {
             lenient.decodeToonToJson("fruits:\n  - apple\n  - banana")
         }
@@ -471,26 +468,21 @@ class IssueDecodeTest {
     }
 
     @Test
-    fun `trailing content after a root array is still ignored in non-strict mode`() {
-        assertEquals(listOf(1, 2), lenient.decodeFromString<List<Int>>("[2]: 1,2\nextra: 1"))
-        assertEquals(emptyList(), lenient.decodeFromString<List<Int>>("[]\nextra: 1"))
-        assertEquals(
-            mapOf("a" to OneValueInt(1)),
-            lenient.decodeFromString<Map<String, OneValueInt>>("[1:]{v}:\n  a: 1\nextra: 1"),
-        )
+    fun `trailing content after a root array or keyed object errors in both modes`() {
+        for (root in listOf("[2]: 1,2", "[]", "[1:]{v}:\n  a: 1")) {
+            for (toon in listOf(strict, lenient)) {
+                assertFailsWith<KtoonParsingException> { toon.decodeToonToJson("$root\nextra: 1") }
+            }
+        }
     }
 
     @Test
-    fun `an indented root line is rejected in strict mode`() {
-        // §5: root-form discovery works on depth-0 lines.
-        assertFailsWith<KtoonException> { strict.decodeFromString<Int>("  42") }
-        assertFailsWith<KtoonException> { strict.decodeFromString<List<Int>>("  []") }
-        assertFailsWith<KtoonException> { strict.decodeFromString<List<Int>>("  [1]: 7") }
-        assertFailsWith<KtoonException> {
-            strict.decodeFromString<Map<String, OneValueInt>>("  [1:]{v}:\n    row: 7")
+    fun `an indented root line is rejected in both modes`() {
+        for (input in listOf("  42", "  []", "  [1]: 7", "  [1:]{v}:\n    row: 7")) {
+            for (toon in listOf(strict, lenient)) {
+                assertFailsWith<KtoonValidationException> { toon.decodeToonToJson(input) }
+            }
         }
-        assertEquals(42, lenient.decodeFromString<Int>("  42"))
-        assertEquals(listOf(7), lenient.decodeFromString<List<Int>>("  [1]: 7"))
     }
 
     @Serializable data class OneValueInt(val v: Int)

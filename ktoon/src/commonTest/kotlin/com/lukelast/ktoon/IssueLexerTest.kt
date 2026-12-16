@@ -11,12 +11,6 @@ class IssueLexerTest {
 
     private val strict = Ktoon()
 
-    @Serializable data class Named(val id: Int, val name: String)
-
-    @Serializable data class GroupHolder(val group: Named)
-
-    @Serializable data class GroupRoot(val items: List<GroupHolder>)
-
     private val lenient = Ktoon { strictMode = false }
 
     @Test
@@ -75,18 +69,12 @@ class IssueLexerTest {
     }
 
     @Test
-    fun `a tab-delimited row keeps an empty leading cell`() {
-        // §11.2: splitting preserves empty tokens, so the row's leading tab is the delimiter and
-        // not indentation.
-        val input = "[2\t]{a\tb}:\n  \tone\n  two\tthree"
-        val expected = listOf(TwoStrings("", "one"), TwoStrings("two", "three"))
-        assertEquals(expected, strict.decodeFromString(input))
-    }
-
-    @Test
-    fun `a tab-delimited row of only empty cells is a row and not a blank line`() {
-        val input = "[1\t]{a\tb}:\n  \t"
-        assertEquals(listOf(TwoStrings("", "")), strict.decodeFromString(input))
+    fun `leading tabs are indentation even under a tab-delimited header`() {
+        for (row in listOf("  \tone", "  \t")) {
+            assertFailsWith<KtoonParsingException> { strict.decodeToonToJson("[1\t]{a\tb}:\n$row") }
+        }
+        val input = "[1\t]{a\tb}:\n  \"\"\tone"
+        assertEquals(listOf(TwoStrings("", "one")), strict.decodeFromString(input))
     }
 
     @Test
@@ -107,15 +95,11 @@ class IssueLexerTest {
     }
 
     @Test
-    fun `a space before a nested field group's brace is not part of the field name`() {
-        // §12: field names are extracted tokens, so surrounding spaces are trimmed. Verified
-        // against `npx @toon-format/cli@4.1.1`, which accepts this in strict mode and decodes
-        // the column as `group`.
+    fun `a space before a nested field group is a syntax error`() {
         val input = "items[1]{group {id,name}}:\n  1,Ada"
-        assertEquals(
-            GroupRoot(listOf(GroupHolder(Named(1, "Ada")))),
-            strict.decodeFromString(input),
-        )
+        for (toon in listOf(strict, lenient)) {
+            assertFailsWith<KtoonParsingException> { toon.decodeToonToJson(input) }
+        }
     }
 
     @Test
