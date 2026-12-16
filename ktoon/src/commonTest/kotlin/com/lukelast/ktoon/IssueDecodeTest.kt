@@ -144,13 +144,19 @@ class IssueDecodeTest {
     }
 
     @Test
-    fun `a quote inside an unquoted token does not hide a colon or delimiter`() {
-        // §7.4: only a token whose first character is a quote is a quoted token.
+    fun `embedded quotes protect delimiters while remaining part of the value`() {
+        assertEquals(listOf("a\"b,c\""), strict.decodeFromString<List<String>>("[1]: a\"b,c\""))
+        assertEquals(listOf("a\"b,c"), strict.decodeFromString<List<String>>("[1]: a\"b,c"))
+        assertFailsWith<KtoonException> { strict.decodeFromString<List<String>>("[2]: a\"b,c") }
+    }
+
+    @Test
+    fun `keys end at the first colon outside embedded quotes`() {
         assertEquals(
-            mapOf("a\"b" to 1),
-            strict.decodeFromString<Map<String, Int>>("a\"b: 1"),
+            mapOf("a\"b:c\"" to 1),
+            strict.decodeFromString<Map<String, Int>>("a\"b:c\": 1"),
         )
-        assertEquals(listOf("a\"b", "c"), strict.decodeFromString<List<String>>("[2]: a\"b,c"))
+        assertFailsWith<KtoonException> { strict.decodeFromString<Map<String, Int>>("a\"b: 1") }
     }
 
     @Test
