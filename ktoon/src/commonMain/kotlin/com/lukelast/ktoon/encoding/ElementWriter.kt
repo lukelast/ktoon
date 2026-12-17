@@ -1,13 +1,9 @@
 package com.lukelast.ktoon.encoding
 
-/** One entry of a tabular or keyed header's field list; a group is a nested-uniform column. */
-internal class FieldNode(val name: String, val group: List<FieldNode>?)
-
 /**
  * Writes captured [EncodedElement] trees, selecting the form each value MUST take under §9: inline,
  * tabular (with nested field groups), list, or keyed tabular.
  */
-@Suppress("TooManyFunctions")
 internal class ElementWriter(private val writer: ToonWriter) {
     private val config = writer.config
 
@@ -20,68 +16,6 @@ internal class ElementWriter(private val writer: ToonWriter) {
         LIST_ITEM,
     }
 
-    companion object {
-        /**
-         * §9.3 tabular detection: every element is a non-empty object, all share one key set, and
-         * every column is uniform-primitive or nested-uniform. Returns the field tree, or null.
-         */
-        @Suppress("ReturnCount")
-        fun tabularTree(elements: List<EncodedElement>): List<FieldNode>? {
-            if (elements.isEmpty()) return null
-            val objects = elements.map { (it as? EncodedElement.Structure)?.entries ?: return null }
-            return fieldTree(objects)
-        }
-
-        /**
-         * §9.5 keyed tabular detection: at least two entries whose entries are uniform non-empty
-         * objects. Returns the field tree, or null.
-         */
-        @Suppress("ReturnCount")
-        fun keyedTree(entries: List<Pair<String, EncodedElement>>): List<FieldNode>? {
-            if (entries.size < 2) return null
-            val objects = entries.map { (_, v) ->
-                (v as? EncodedElement.Structure)?.entries ?: return null
-            }
-            return fieldTree(objects)
-        }
-
-        @Suppress("ReturnCount")
-        private fun fieldTree(objects: List<List<Pair<String, EncodedElement>>>): List<FieldNode>? {
-            val first = objects.first()
-            if (first.isEmpty()) return null // empty objects are excluded (§9.3)
-            val names = first.map { it.first }
-            val nameSet = names.toSet()
-            if (names.size != nameSet.size) return null
-            for (other in objects) {
-                // §9.3: every object must carry the same *set* of keys. Comparing sets rather than
-                // membership also rejects an object that repeats one name and so lacks another;
-                // the column lookup below assumes each name is present exactly once.
-                if (other.size != names.size) return null
-                if (other.mapTo(mutableSetOf()) { it.first } != nameSet) return null
-            }
-
-            // Index each object once: looking a name up by scanning its entry list would make
-            // detection quadratic in the field count.
-            val indexed = objects.map { obj -> obj.toMap() }
-            val nodes = ArrayList<FieldNode>(names.size)
-            for (name in names) {
-                val column = indexed.map { obj -> obj.getValue(name) }
-                when {
-                    column.all { it is EncodedElement.Primitive } ->
-                        nodes.add(FieldNode(name, null))
-                    column.all { it is EncodedElement.Structure && it.entries.isNotEmpty() } -> {
-                        val sub =
-                            fieldTree(column.map { (it as EncodedElement.Structure).entries })
-                                ?: return null
-                        nodes.add(FieldNode(name, sub))
-                    }
-                    else -> return null
-                }
-            }
-            return nodes
-        }
-    }
-
     private fun quoteKey(value: String) =
         StringQuoting.quote(value, StringQuoting.QuotingContext.OBJECT_KEY, config.delimiter.char)
 
@@ -91,9 +25,9 @@ internal class ElementWriter(private val writer: ToonWriter) {
      * Writes a captured root object: keyed tabular when eligible (§9.5), plain fields otherwise.
      */
     fun writeRootObject(entries: List<Pair<String, EncodedElement>>) {
-        val tree = keyedTree(entries)
-        if (tree != null) {
-            writeKeyedTable(null, entries, tree, 0)
+        val columns = detectKeyedSchema(entries)
+        if (columns != null) {
+            writer.writeKeyedTable(null, entries, columns, 0)
             return
         }
         entries.forEachIndexed { i, (name, element) ->
@@ -112,9 +46,9 @@ internal class ElementWriter(private val writer: ToonWriter) {
         entries: List<Pair<String, EncodedElement>>,
         indentLevel: Int,
     ) {
-        val tree = keyedTree(entries)
+        val columns = detectKeyedSchema(entries)
         when {
-            tree != null -> writeKeyedTable(quoteKey(name), entries, tree, indentLevel)
+            columns != null -> writer.writeKeyedTable(name, entries, columns, indentLevel)
             entries.isEmpty() -> writer.writeKey(quoteKey(name))
             else -> {
                 writer.writeKey(quoteKey(name))
@@ -167,9 +101,10 @@ internal class ElementWriter(private val writer: ToonWriter) {
             return
         }
         // §9.4: tabular form is unavailable directly after a list-item hyphen
-        val tree = if (position == ArrayPosition.LIST_ITEM) null else tabularTree(elements)
-        if (tree != null) {
-            writeTabularTable(key, elements, tree, indentLevel)
+        val columns =
+            if (position == ArrayPosition.LIST_ITEM) null else detectTabularSchema(elements)
+        if (columns != null) {
+            writer.writeTabularArray(key, elements, columns, indentLevel)
         } else {
             writeListArray(key, elements, indentLevel)
         }
@@ -236,98 +171,5 @@ internal class ElementWriter(private val writer: ToonWriter) {
             if (delim != ',') writer.write(delim)
             writer.write("]:")
         }
-    }
-
-    // ----- tabular and keyed tables -----
-
-    private fun writeTabularTable(
-        key: String?,
-        elements: List<EncodedElement>,
-        tree: List<FieldNode>,
-        indentLevel: Int,
-    ) {
-        val delim = config.delimiter.char
-        if (key != null) writer.write(quoteKey(key))
-        writer.write('[')
-        writer.write(elements.size)
-        if (delim != ',') writer.write(delim)
-        writer.write("]{")
-        writeFieldTree(tree)
-        writer.write("}:")
-
-        elements.forEach { element ->
-            writer.writeNewline()
-            writer.writeIndent(indentLevel + 1)
-            writeRowCells((element as EncodedElement.Structure).entries, tree, first = true)
-        }
-    }
-
-    private fun writeKeyedTable(
-        quotedKey: String?,
-        entries: List<Pair<String, EncodedElement>>,
-        tree: List<FieldNode>,
-        indentLevel: Int,
-    ) {
-        val delim = config.delimiter.char
-        if (quotedKey != null) writer.write(quotedKey)
-        writer.write('[')
-        writer.write(entries.size)
-        writer.write(':')
-        if (delim != ',') writer.write(delim)
-        writer.write("]{")
-        writeFieldTree(tree)
-        writer.write("}:")
-
-        entries.forEach { (entryKey, value) ->
-            writer.writeNewline()
-            writer.writeIndent(indentLevel + 1)
-            writer.write(quoteKey(entryKey))
-            writer.write(':')
-            writer.writeSpace()
-            writeRowCells((value as EncodedElement.Structure).entries, tree, first = true)
-        }
-    }
-
-    private fun writeFieldTree(tree: List<FieldNode>) {
-        tree.forEachIndexed { i, node ->
-            if (i > 0) writer.writeDelimiter()
-            writer.write(quoteKey(node.name))
-            if (node.group != null) {
-                writer.write('{')
-                writeFieldTree(node.group)
-                writer.write('}')
-            }
-        }
-    }
-
-    /**
-     * Writes one row's cells: leaf entries in a depth-first, pre-order walk of the field tree
-     * (§9.3). Returns whether any leaf has been written yet, to place delimiters between leaves
-     * across group boundaries.
-     */
-    private fun writeRowCells(
-        entries: List<Pair<String, EncodedElement>>,
-        tree: List<FieldNode>,
-        first: Boolean,
-    ): Boolean {
-        // Index once per object for the same reason detection does (see fieldTree).
-        val byName = entries.toMap()
-        var isFirst = first
-        for (node in tree) {
-            val value = byName.getValue(node.name)
-            if (node.group == null) {
-                if (!isFirst) writer.writeDelimiter()
-                isFirst = false
-                writer.write((value as EncodedElement.Primitive).value)
-            } else {
-                isFirst =
-                    writeRowCells(
-                        (value as EncodedElement.Structure).entries,
-                        node.group,
-                        isFirst,
-                    )
-            }
-        }
-        return isFirst
     }
 }
