@@ -1,15 +1,11 @@
 package com.lukelast.ktoon.encoding
 
 import com.lukelast.ktoon.KtoonConfiguration
-import com.lukelast.ktoon.KtoonEncodingException
 import com.lukelast.ktoon.util.isObjectKind
-import com.lukelast.ktoon.util.isUnsignedDescriptor
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
-import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.encoding.CompositeEncoder
-import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.modules.SerializersModule
 
 /**
@@ -32,16 +28,14 @@ internal sealed interface CaptureSink {
  *
  * Build one with [forObject] or [forArray]; the sink is the single record of which was captured.
  */
-@OptIn(ExperimentalSerializationApi::class)
-@Suppress("TooManyFunctions")
 internal class ElementCapturer
 private constructor(
-    private val config: KtoonConfiguration,
-    override val serializersModule: SerializersModule,
+    config: KtoonConfiguration,
+    serializersModule: SerializersModule,
     private val descriptor: SerialDescriptor,
     private val depth: Int,
     private val sink: CaptureSink,
-) : AbstractEncoder(), ToonNumberSink {
+) : PrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.ARRAY_ELEMENT) {
 
     init {
         config.checkEncoderNesting(depth)
@@ -73,9 +67,6 @@ private constructor(
             ElementCapturer(config, serializersModule, descriptor, depth, onComplete)
     }
 
-    override fun encodeNumberLiteral(literal: String) =
-        add(EncodedElement.Primitive(NumberNormalizer.normalizeLiteral(literal)))
-
     private val values = ArrayList<EncodedElement>()
 
     /** Field names, parallel to [values]; left empty when capturing an array. */
@@ -87,13 +78,7 @@ private constructor(
         values.add(value)
     }
 
-    private fun quoteElement(value: String) =
-        StringQuoting.quote(
-            value,
-            StringQuoting.QuotingContext.ARRAY_ELEMENT,
-            config.delimiter.char,
-        )
-
+    @OptIn(ExperimentalSerializationApi::class)
     override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) =
         config.encodeDefaults
 
@@ -102,56 +87,7 @@ private constructor(
         return true
     }
 
-    override fun encodeNull() {
-        add(EncodedElement.Primitive("null"))
-    }
-
-    override fun encodeBoolean(value: Boolean) {
-        add(EncodedElement.Primitive(if (value) "true" else "false"))
-    }
-
-    override fun encodeByte(value: Byte) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeShort(value: Short) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeInt(value: Int) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeLong(value: Long) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeFloat(value: Float) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeDouble(value: Double) {
-        add(EncodedElement.Primitive(NumberNormalizer.normalize(value)))
-    }
-
-    override fun encodeChar(value: Char) {
-        add(EncodedElement.Primitive(quoteElement(value.toString())))
-    }
-
-    override fun encodeString(value: String) {
-        add(EncodedElement.Primitive(quoteElement(value)))
-    }
-
-    override fun encodeEnum(enumDescriptor: SerialDescriptor, index: Int) {
-        add(EncodedElement.Primitive(quoteElement(enumDescriptor.getElementName(index))))
-    }
-
-    override fun encodeInline(descriptor: SerialDescriptor): Encoder =
-        if (isUnsignedDescriptor(descriptor)) {
-            UnsignedNumberEncoder(serializersModule) { add(EncodedElement.Primitive(it)) }
-        } else {
-            super.encodeInline(descriptor)
-        }
+    override fun writePrimitive(value: String) = add(EncodedElement.Primitive(value))
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
         captureChild(descriptor, config, depth + 1) { add(it) }
@@ -178,99 +114,25 @@ private constructor(
  * Captures map entries during encoding. Keys are captured raw (unquoted) so the writer can apply
  * key quoting; values are captured like [ElementCapturer] elements.
  */
-@OptIn(ExperimentalSerializationApi::class)
-@Suppress("TooManyFunctions")
 private class MapElementCapturer(
-    private val config: KtoonConfiguration,
-    override val serializersModule: SerializersModule,
+    config: KtoonConfiguration,
+    serializersModule: SerializersModule,
     private val depth: Int,
     private val onComplete: CaptureSink.Fields,
-) : AbstractEncoder(), ToonNumberSink {
+) : MapPrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.ARRAY_ELEMENT) {
 
     init {
         config.checkEncoderNesting(depth)
     }
 
-    override fun encodeNumberLiteral(literal: String) =
-        addPrimitive(NumberNormalizer.normalizeLiteral(literal))
-
     private val entries = mutableListOf<Pair<String, EncodedElement>>()
-    private var isKey = true
-    private var currentKey: String? = null
-    private val keyNames = MapKeyNames()
 
-    /** Map entries don't have defaults in the serialization sense; always encode them. */
-    override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) = true
-
-    override fun encodeElement(descriptor: SerialDescriptor, index: Int): Boolean {
-        isKey = (index % 2 == 0)
-        return true
+    override fun writeMapValue(key: String, value: String) {
+        entries.add(key to EncodedElement.Primitive(value))
     }
 
-    private fun quoteElement(value: String) =
-        StringQuoting.quote(
-            value,
-            StringQuoting.QuotingContext.ARRAY_ELEMENT,
-            config.delimiter.char,
-        )
-
-    private fun addPrimitive(raw: String, encoded: String = raw) {
-        if (isKey) {
-            currentKey = keyNames.claim(raw)
-        } else {
-            addValue(EncodedElement.Primitive(encoded))
-        }
-    }
-
-    private fun addValue(value: EncodedElement) {
-        val key = currentKey ?: error("Map value encoded without preceding key")
-        entries.add(key to value)
-        currentKey = null
-    }
-
-    override fun encodeNull() {
-        // §2/§3: a TOON object maps string keys to values, so a null key has no representation.
-        if (isKey) throw KtoonEncodingException("TOON does not support null keys in maps")
-        addPrimitive("null")
-    }
-
-    override fun encodeBoolean(value: Boolean) = addPrimitive(if (value) "true" else "false")
-
-    override fun encodeByte(value: Byte) = addPrimitive(NumberNormalizer.normalize(value))
-
-    override fun encodeShort(value: Short) = addPrimitive(NumberNormalizer.normalize(value))
-
-    override fun encodeInt(value: Int) = addPrimitive(NumberNormalizer.normalize(value))
-
-    override fun encodeLong(value: Long) = addPrimitive(NumberNormalizer.normalize(value))
-
-    override fun encodeFloat(value: Float) =
-        addPrimitive(if (isKey) keyNames.format(value) else NumberNormalizer.normalize(value))
-
-    override fun encodeDouble(value: Double) =
-        addPrimitive(if (isKey) keyNames.format(value) else NumberNormalizer.normalize(value))
-
-    override fun encodeChar(value: Char) =
-        addPrimitive(value.toString(), quoteElement(value.toString()))
-
-    override fun encodeString(value: String) = addPrimitive(value, quoteElement(value))
-
-    override fun encodeEnum(enumDescriptor: SerialDescriptor, index: Int) {
-        val name = enumDescriptor.getElementName(index)
-        addPrimitive(name, quoteElement(name))
-    }
-
-    override fun encodeInline(descriptor: SerialDescriptor): Encoder =
-        if (isUnsignedDescriptor(descriptor)) {
-            UnsignedNumberEncoder(serializersModule) { addPrimitive(it) }
-        } else {
-            super.encodeInline(descriptor)
-        }
-
-    override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
-        require(!isKey) { "TOON does not support complex keys in maps" }
-        return captureChild(descriptor, config, depth + 1) { addValue(it) }
-    }
+    override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder =
+        captureChild(descriptor, config, depth + 1) { entries.add(key to it) }
 
     override fun endStructure(descriptor: SerialDescriptor) {
         onComplete.complete(entries)

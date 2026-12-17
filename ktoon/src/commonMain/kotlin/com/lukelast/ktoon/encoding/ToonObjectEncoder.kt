@@ -1,31 +1,28 @@
 package com.lukelast.ktoon.encoding
 
-import com.lukelast.ktoon.util.isUnsignedDescriptor
+import com.lukelast.ktoon.encoding.StringQuoting.QuotingContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.encoding.CompositeEncoder
-import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.modules.SerializersModule
 
 /** Encoder for TOON objects (structures with named fields). */
-@OptIn(ExperimentalSerializationApi::class)
-@Suppress("TooManyFunctions")
 internal class ToonObjectEncoder(
     private val rawWriter: ToonWriter,
-    override val serializersModule: SerializersModule,
+    serializersModule: SerializersModule,
     private val indentLevel: Int,
     private val depth: Int,
     private val isRoot: Boolean,
-) : AbstractEncoder(), ToonNumberSink {
-    private val config = rawWriter.config
+) :
+    PrimitiveEncoder(
+        rawWriter.config,
+        serializersModule,
+        QuotingContext.OBJECT_VALUE,
+    ) {
 
     init {
         config.checkEncoderNesting(depth)
     }
-
-    override fun encodeNumberLiteral(literal: String) =
-        writePrimitiveField(NumberNormalizer.normalizeLiteral(literal))
 
     private var currentKey: String? = null
 
@@ -45,6 +42,7 @@ internal class ToonObjectEncoder(
     private val writer: ToonWriter
         get() = fieldWriter ?: rawWriter
 
+    @OptIn(ExperimentalSerializationApi::class)
     override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) =
         config.encodeDefaults
 
@@ -62,36 +60,13 @@ internal class ToonObjectEncoder(
         return true
     }
 
-    override fun encodeNull() = writePrimitiveField("null")
-
-    override fun encodeBoolean(value: Boolean) = writePrimitiveField(if (value) "true" else "false")
-
-    override fun encodeByte(value: Byte) = writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeShort(value: Short) = writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeInt(value: Int) = writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeLong(value: Long) = writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeFloat(value: Float) = writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeDouble(value: Double) =
-        writePrimitiveField(NumberNormalizer.normalize(value))
-
-    override fun encodeChar(value: Char) = writePrimitiveField(quoteValue(value.toString()))
-
-    override fun encodeString(value: String) = writePrimitiveField(quoteValue(value))
-
-    override fun encodeEnum(enumDescriptor: SerialDescriptor, index: Int) =
-        writePrimitiveField(quoteValue(enumDescriptor.getElementName(index)))
-
-    override fun encodeInline(descriptor: SerialDescriptor): Encoder =
-        if (isUnsignedDescriptor(descriptor)) {
-            UnsignedNumberEncoder(serializersModule) { writePrimitiveField(it) }
-        } else {
-            super.encodeInline(descriptor)
-        }
+    override fun writePrimitive(value: String) {
+        val key = currentKey ?: return
+        writer.writeKeyValue(
+            StringQuoting.quote(key, QuotingContext.OBJECT_KEY, config.delimiter.char),
+            value,
+        )
+    }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         val key = currentKey ?: error("Current key is null for structure start")
@@ -107,19 +82,6 @@ internal class ToonObjectEncoder(
                 if (!isRoot || index > 0) rawWriter.writeNewline()
                 rawWriter.write(output)
             }
-        }
-    }
-
-    private fun quoteValue(value: String) =
-        StringQuoting.quote(value, StringQuoting.QuotingContext.OBJECT_VALUE, config.delimiter.char)
-
-    private fun quoteKey(key: String) =
-        StringQuoting.quote(key, StringQuoting.QuotingContext.OBJECT_KEY, config.delimiter.char)
-
-    private fun writePrimitiveField(value: String) {
-        val key = currentKey
-        if (key != null) {
-            writer.writeKeyValue(quoteKey(key), value)
         }
     }
 
