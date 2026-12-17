@@ -42,14 +42,14 @@ internal class CapturedElementWriter(private val writer: ToonWriter) {
         if (columns != null) {
             writer.writeKeyedTable(name, entries, columns, indentLevel)
         } else {
-            writer.writeKey(name)
+            writer.writeKeyWithColon(name)
             writeNestedFields(entries, indentLevel, firstInline = false)
         }
     }
 
     private fun writeField(name: String, element: CapturedElement, indentLevel: Int) {
         when (element) {
-            is CapturedElement.Primitive -> writer.writeKeyValue(name, element.value)
+            is CapturedElement.Primitive -> writer.writeKeyValue(name, element.token)
             is CapturedElement.Array ->
                 writeArray(name, element.elements, indentLevel, ArrayPosition.FIELD)
             is CapturedElement.Object -> writeObjectField(name, element.entries, indentLevel)
@@ -87,7 +87,7 @@ internal class CapturedElementWriter(private val writer: ToonWriter) {
             return
         }
         if (elements.all { it is CapturedElement.Primitive }) {
-            writeInline(key, elements)
+            writeInlineArray(key, elements)
             return
         }
         // §9.4: tabular form is unavailable directly after a list-item hyphen
@@ -104,18 +104,21 @@ internal class CapturedElementWriter(private val writer: ToonWriter) {
         when (position) {
             // §9.1: canonical empty-array forms
             ArrayPosition.FIELD ->
-                writer.writeKeyValue(checkNotNull(key) { "FIELD arrays are always keyed" }, "[]")
+                writer.writeKeyValue(
+                    checkNotNull(key) { "Arrays in field position require a key" },
+                    "[]",
+                )
             ArrayPosition.ROOT -> writer.write("[]")
             // §9.2/§9.4: encoders still emit the legacy form in list-item position
             ArrayPosition.LIST_ITEM -> writer.writeArrayHeader(null, 0)
         }
     }
 
-    private fun writeInline(key: String?, elements: List<CapturedElement>) {
+    private fun writeInlineArray(key: String?, elements: List<CapturedElement>) {
         writer.writeArrayHeader(key, elements.size)
         writer.writeSpace()
         elements.forEachIndexed { i, e ->
-            writer.write((e as CapturedElement.Primitive).value)
+            writer.write((e as CapturedElement.Primitive).token)
             if (i < elements.lastIndex) writer.writeDelimiter()
         }
     }
@@ -132,7 +135,7 @@ internal class CapturedElementWriter(private val writer: ToonWriter) {
         when (element) {
             is CapturedElement.Primitive -> {
                 writer.writeSpace()
-                writer.write(element.value)
+                writer.write(element.token)
             }
             is CapturedElement.Object -> {
                 // §10: an empty-object list item is the bare marker "-"

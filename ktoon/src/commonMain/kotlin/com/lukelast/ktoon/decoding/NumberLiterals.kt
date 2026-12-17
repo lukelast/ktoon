@@ -48,7 +48,7 @@ internal fun matchesNumberGrammar(str: String): Boolean {
  * `Long.MAX_VALUE` (§4).
  */
 @Suppress("ReturnCount", "CyclomaticComplexMethod")
-internal fun exactIntegralValue(str: String): Long? {
+internal fun exactLongOrNull(str: String): Long? {
     var i = 0
     val negative = str[0] == '-'
     if (negative) i++
@@ -99,7 +99,7 @@ private const val MAX_ULONG_DIGITS = 20
  * is negative, not a whole number, or does not fit.
  */
 @Suppress("ReturnCount", "CyclomaticComplexMethod")
-internal fun exactUnsignedValue(str: String): ULong? {
+internal fun exactULongOrNull(str: String): ULong? {
     if (str.startsWith('-')) return null
 
     var i = 0

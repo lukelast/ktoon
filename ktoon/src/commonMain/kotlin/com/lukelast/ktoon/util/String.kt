@@ -10,7 +10,7 @@ private const val DECIMAL_DIGITS = 10u
 private const val HEX_RADIX = 16
 
 /** Number of hex digits in a `U+XXXX` label (§7.1). */
-private const val UNICODE_ESCAPE_DIGITS = 4
+private const val CODE_POINT_LABEL_DIGITS = 4
 
 internal fun Char.isAsciiLetter(): Boolean {
     // 1. (c.code or ASCII_CASE_BIT): Force the char to lowercase (e.g., 'A' becomes 'a')
@@ -26,7 +26,7 @@ internal fun Char.isAsciiDigit(): Boolean {
 
 /** Renders a character as its `U+XXXX` code point label. */
 internal fun Char.toCodePointLabel(): String =
-    "U+" + code.toString(HEX_RADIX).uppercase().padStart(UNICODE_ESCAPE_DIGITS, '0')
+    "U+" + code.toString(HEX_RADIX).uppercase().padStart(CODE_POINT_LABEL_DIGITS, '0')
 
 /**
  * §3/§7.1: TOON text is a sequence of Unicode scalar values, so a surrogate may only appear as part

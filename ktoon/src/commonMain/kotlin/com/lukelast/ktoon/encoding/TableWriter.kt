@@ -26,7 +26,7 @@ internal fun ToonWriter.writeKeyedTable(
     entries.forEach { (entryKey, value) ->
         writeNewline()
         writeIndent(indentLevel + 1)
-        writeKey(entryKey)
+        writeKeyWithColon(entryKey)
         writeSpace()
         writeRowCells((value as CapturedElement.Object).entries, columns)
     }
@@ -43,7 +43,7 @@ private fun ToonWriter.writeRowCells(
         if (index > 0) writeDelimiter()
         val value = byName.getValue(column.name)
         if (column.children == null) {
-            write((value as CapturedElement.Primitive).value)
+            write((value as CapturedElement.Primitive).token)
         } else {
             writeRowCells((value as CapturedElement.Object).entries, column.children)
         }

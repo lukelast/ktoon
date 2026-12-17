@@ -34,7 +34,7 @@ internal interface ToonValueSource {
  * @property config Configuration
  */
 @OptIn(ExperimentalSerializationApi::class)
-internal class ToonDecoder(
+internal class ToonRootDecoder(
     private val parser: ToonParser,
     override val serializersModule: SerializersModule,
     private val config: KtoonConfiguration,
@@ -129,7 +129,7 @@ internal class ToonPrimitiveDecoder(
                         value::class.simpleName ?: "unknown",
                     )
             }
-        val exact = if (matchesNumberGrammar(lexeme)) exactIntegralValue(lexeme) else null
+        val exact = if (matchesNumberGrammar(lexeme)) exactLongOrNull(lexeme) else null
         if (exact == null || exact < min || exact > max) {
             throw KtoonDecodingException("Cannot decode '$lexeme' as $target")
         }
@@ -185,7 +185,7 @@ internal class ToonPrimitiveDecoder(
 
     private fun decodeNumber(): Number {
         return when {
-            value is ToonValue.Number -> value.value
+            value is ToonValue.Number -> value.hostValue
             value is ToonValue.String && isMapKey ->
                 (if (matchesNumberGrammar(value.value)) parseDecimalDouble(value.value)
                 else value.value.toDoubleOrNull())
@@ -226,7 +226,7 @@ internal class ToonObjectDecoder(
     private val config: KtoonConfiguration,
 ) : AbstractDecoder(), ToonValueSource {
 
-    private var currentIndex = 0
+    private var nextFieldIndex = 0
     private var currentFieldName: String? = null
 
     override fun currentToonValue(): ToonValue {
@@ -236,15 +236,15 @@ internal class ToonObjectDecoder(
     }
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
-        while (currentIndex < descriptor.elementsCount) {
-            val fieldName = descriptor.getElementName(currentIndex)
+        while (nextFieldIndex < descriptor.elementsCount) {
+            val fieldName = descriptor.getElementName(nextFieldIndex)
             if (value.properties.containsKey(fieldName)) {
                 currentFieldName = fieldName
-                return currentIndex++
+                return nextFieldIndex++
             }
             // Check if field is optional
-            if (descriptor.isElementOptional(currentIndex)) {
-                currentIndex++
+            if (descriptor.isElementOptional(nextFieldIndex)) {
+                nextFieldIndex++
                 continue
             }
             // Required field missing
@@ -331,16 +331,16 @@ internal class ToonArrayDecoder(
     private val config: KtoonConfiguration,
 ) : AbstractDecoder(), ToonValueSource {
 
-    private var currentIndex = 0
+    private var nextElementIndex = 0
 
     override fun currentToonValue(): ToonValue {
         // Before any decodeElementIndex call this decoder stands for the whole array.
-        return if (currentIndex == 0) value else getCurrentElement()
+        return if (nextElementIndex == 0) value else getCurrentElement()
     }
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
-        return if (currentIndex < value.elements.size) {
-            currentIndex++
+        return if (nextElementIndex < value.elements.size) {
+            nextElementIndex++
         } else {
             CompositeDecoder.DECODE_DONE
         }
@@ -388,8 +388,8 @@ internal class ToonArrayDecoder(
     }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
-        // If currentIndex is 0, we're beginning the root array itself
-        if (currentIndex == 0) {
+        // If nextElementIndex is 0, we're beginning the root array itself
+        if (nextElementIndex == 0) {
             return this
         }
 
@@ -399,8 +399,8 @@ internal class ToonArrayDecoder(
     }
 
     private fun getCurrentElement(): ToonValue {
-        // currentIndex was already incremented by decodeElementIndex
-        val index = currentIndex - 1
+        // nextElementIndex was already incremented by decodeElementIndex
+        val index = nextElementIndex - 1
         if (index < 0 || index >= value.elements.size) {
             throw KtoonDecodingException("Array index out of bounds: $index")
         }
@@ -409,7 +409,7 @@ internal class ToonArrayDecoder(
 
     override fun decodeNotNullMark(): Boolean {
         // If we haven't started decoding elements yet, we are checking the array itself
-        if (currentIndex == 0) return true
+        if (nextElementIndex == 0) return true
 
         val element = getCurrentElement()
         return element != ToonValue.Null
@@ -426,13 +426,13 @@ internal class ToonMapDecoder(
 ) : AbstractDecoder(), ToonValueSource {
 
     private val keys = value.properties.keys.toList()
-    private var position = 0
+    private var nextElementIndex = 0
 
     override fun currentToonValue(): ToonValue {
         // Before any decodeElementIndex call this decoder stands for the whole map.
-        if (position == 0) return value
+        if (nextElementIndex == 0) return value
 
-        val index = position - 1
+        val index = nextElementIndex - 1
         val key = keys[index / 2]
         return if (index % 2 == 0) {
             ToonValue.String(key)
@@ -442,8 +442,8 @@ internal class ToonMapDecoder(
     }
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
-        if (position < keys.size * 2) {
-            return position++
+        if (nextElementIndex < keys.size * 2) {
+            return nextElementIndex++
         }
         return CompositeDecoder.DECODE_DONE
     }
@@ -454,11 +454,11 @@ internal class ToonMapDecoder(
 
     @Suppress("ReturnCount")
     override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
-        if (position == 0) {
+        if (nextElementIndex == 0) {
             return this
         }
 
-        val index = position - 1
+        val index = nextElementIndex - 1
         val entryIndex = index / 2
         val isKey = index % 2 == 0
         val key = keys[entryIndex]
@@ -483,9 +483,9 @@ internal class ToonMapDecoder(
     @Suppress("ReturnCount")
     override fun decodeNotNullMark(): Boolean {
         // If we haven't started decoding entries yet, we are checking the map itself
-        if (position == 0) return true
+        if (nextElementIndex == 0) return true
 
-        val index = position - 1
+        val index = nextElementIndex - 1
         val entryIndex = index / 2
         val isKey = index % 2 == 0
 
@@ -522,7 +522,7 @@ internal class ToonMapDecoder(
 
     override fun decodeInline(descriptor: SerialDescriptor): Decoder {
         if (!isUnsignedDescriptor(descriptor)) return super.decodeInline(descriptor)
-        val index = position - 1
+        val index = nextElementIndex - 1
         val isKey = index % 2 == 0
         val key = keys[index / 2]
         val element = if (isKey) ToonValue.String(key) else value.properties.getValue(key)
@@ -530,7 +530,7 @@ internal class ToonMapDecoder(
     }
 
     private fun <T> decodeCurrentPrimitive(decode: (Decoder) -> T): T {
-        val index = position - 1
+        val index = nextElementIndex - 1
         val entryIndex = index / 2
         val isKey = index % 2 == 0
         val key = keys[entryIndex]

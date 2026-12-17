@@ -15,7 +15,7 @@ import kotlinx.serialization.encoding.CompositeEncoder
 internal fun CompositeEncoder.beginToonStructure(
     descriptor: SerialDescriptor,
     writer: ToonWriter,
-    depth: Int,
+    nestingDepth: Int,
     key: String? = null,
     indentLevel: Int = 0,
 ): CompositeEncoder {
@@ -24,26 +24,28 @@ internal fun CompositeEncoder.beginToonStructure(
     val isMap = descriptor.kind == StructureKind.MAP
     return when {
         descriptor.kind == StructureKind.LIST ->
-            CapturingEncoder.forArray(config, serializersModule, descriptor, depth) { elements ->
+            CapturingEncoder.forArray(config, serializersModule, descriptor, nestingDepth) {
+                elements ->
                 val position =
                     if (isRoot) CapturedElementWriter.ArrayPosition.ROOT
                     else CapturedElementWriter.ArrayPosition.FIELD
                 CapturedElementWriter(writer).writeArray(key, elements, indentLevel, position)
             }
         !isMap && !descriptor.isObjectKind() -> this
-        descriptor.shouldSortFields(config) || descriptor.couldBeKeyed() ->
-            CapturingEncoder.forObject(config, serializersModule, descriptor, depth) { entries ->
+        descriptor.shouldSortFields(config) || descriptor.couldFormKeyedTable() ->
+            CapturingEncoder.forObject(config, serializersModule, descriptor, nestingDepth) {
+                entries ->
                 val output = CapturedElementWriter(writer)
                 if (key == null) output.writeRootObject(entries)
                 else output.writeObjectField(key, entries, indentLevel)
             }
         else -> {
-            if (key != null) writer.writeKey(key)
+            if (key != null) writer.writeKeyWithColon(key)
             val fieldIndent = if (isRoot) 0 else indentLevel + 1
             if (isMap) {
-                ToonMapEncoder(writer, serializersModule, fieldIndent, depth, isRoot)
+                ToonMapEncoder(writer, serializersModule, fieldIndent, nestingDepth, isRoot)
             } else {
-                ToonObjectEncoder(writer, serializersModule, fieldIndent, depth, isRoot)
+                ToonObjectEncoder(writer, serializersModule, fieldIndent, nestingDepth, isRoot)
             }
         }
     }
@@ -59,16 +61,16 @@ internal fun SerialDescriptor.shouldSortFields(config: KtoonConfiguration): Bool
  * Only rule out objects that cannot form a keyed table. A non-object field might be omitted during
  * serialization, so the captured entries make the final decision (§9.5).
  */
-private fun SerialDescriptor.couldBeKeyed(): Boolean =
+private fun SerialDescriptor.couldFormKeyedTable(): Boolean =
     when (kind) {
         // A map descriptor lists the key and value types regardless of the entry count.
-        StructureKind.MAP -> elementsCount >= 2 && getElementDescriptor(1).isObjectLike()
+        StructureKind.MAP -> elementsCount >= 2 && getElementDescriptor(1).couldEncodeAsObject()
         StructureKind.CLASS,
         StructureKind.OBJECT ->
-            (0 until elementsCount).count { getElementDescriptor(it).isObjectLike() } >=
+            (0 until elementsCount).count { getElementDescriptor(it).couldEncodeAsObject() } >=
                 MIN_KEYED_ENTRIES
         else -> false
     }
 
-private fun SerialDescriptor.isObjectLike(): Boolean =
+private fun SerialDescriptor.couldEncodeAsObject(): Boolean =
     isObjectKind() || kind == StructureKind.MAP || kind == SerialKind.CONTEXTUAL

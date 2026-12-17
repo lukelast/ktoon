@@ -12,5 +12,5 @@ internal class ToonRootEncoder(
     override fun writePrimitive(value: String) = writer.write(value)
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
-        beginToonStructure(descriptor, writer, depth = 1)
+        beginToonStructure(descriptor, writer, nestingDepth = 1)
 }

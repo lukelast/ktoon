@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Tests that a nullable root object can be correctly serialized and deserialized. This ensures that
- * ToonDecoder correctly handles nullability checks on the root object before any fields are parsed.
+ * ToonRootDecoder correctly handles nullability checks on the root object before any fields are
+ * parsed.
  */
 class Test18 : AbstractGoldenTest() {
     override fun verify() = assertGolden<SimpleTestData?>(manualData)

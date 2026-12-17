@@ -27,13 +27,13 @@ internal class CapturingEncoder
 private constructor(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
-    private val descriptor: SerialDescriptor,
-    private val depth: Int,
+    private val containerDescriptor: SerialDescriptor,
+    private val nestingDepth: Int,
     private val sink: CaptureSink,
-) : PrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.ARRAY_ELEMENT) {
+) : PrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.CAPTURED_VALUE) {
 
     init {
-        config.checkEncoderNesting(depth)
+        config.checkEncoderNesting(nestingDepth)
     }
 
     companion object {
@@ -42,13 +42,13 @@ private constructor(
             config: KtoonConfiguration,
             serializersModule: SerializersModule,
             descriptor: SerialDescriptor,
-            depth: Int,
+            nestingDepth: Int,
             onComplete: CaptureSink.Fields,
         ): CompositeEncoder =
             if (descriptor.kind == StructureKind.MAP) {
-                CapturingMapEncoder(config, serializersModule, depth, onComplete)
+                CapturingMapEncoder(config, serializersModule, nestingDepth, onComplete)
             } else {
-                CapturingEncoder(config, serializersModule, descriptor, depth, onComplete)
+                CapturingEncoder(config, serializersModule, descriptor, nestingDepth, onComplete)
             }
 
         /** Captures the elements of an array, which have positions rather than names. */
@@ -56,10 +56,10 @@ private constructor(
             config: KtoonConfiguration,
             serializersModule: SerializersModule,
             descriptor: SerialDescriptor,
-            depth: Int,
+            nestingDepth: Int,
             onComplete: CaptureSink.Elements,
         ): CapturingEncoder =
-            CapturingEncoder(config, serializersModule, descriptor, depth, onComplete)
+            CapturingEncoder(config, serializersModule, descriptor, nestingDepth, onComplete)
     }
 
     private val values = ArrayList<CapturedElement>()
@@ -69,7 +69,7 @@ private constructor(
     private var currentIndex = -1
 
     private fun add(value: CapturedElement) {
-        if (sink is CaptureSink.Fields) names.add(descriptor.getElementName(currentIndex))
+        if (sink is CaptureSink.Fields) names.add(containerDescriptor.getElementName(currentIndex))
         values.add(value)
     }
 
@@ -85,7 +85,7 @@ private constructor(
     override fun writePrimitive(value: String) = add(CapturedElement.Primitive(value))
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
-        captureChild(descriptor, config, depth + 1) { add(it) }
+        captureChild(descriptor, config, nestingDepth + 1) { add(it) }
 
     override fun endStructure(descriptor: SerialDescriptor) {
         when (sink) {
@@ -105,22 +105,22 @@ private constructor(
 private class CapturingMapEncoder(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
-    private val depth: Int,
+    private val nestingDepth: Int,
     private val onComplete: CaptureSink.Fields,
-) : MapPrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.ARRAY_ELEMENT) {
+) : MapPrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.CAPTURED_VALUE) {
 
     init {
-        config.checkEncoderNesting(depth)
+        config.checkEncoderNesting(nestingDepth)
     }
 
     private val entries = mutableListOf<Pair<String, CapturedElement>>()
 
-    override fun writeMapValue(key: String, value: String) {
-        entries.add(key to CapturedElement.Primitive(value))
+    override fun writeMapValue(key: String, valueToken: String) {
+        entries.add(key to CapturedElement.Primitive(valueToken))
     }
 
     override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder =
-        captureChild(descriptor, config, depth + 1) { entries.add(key to it) }
+        captureChild(descriptor, config, nestingDepth + 1) { entries.add(key to it) }
 
     override fun endStructure(descriptor: SerialDescriptor) {
         onComplete.complete(entries)
@@ -131,16 +131,16 @@ private class CapturingMapEncoder(
 private inline fun CompositeEncoder.captureChild(
     descriptor: SerialDescriptor,
     config: KtoonConfiguration,
-    depth: Int,
+    nestingDepth: Int,
     crossinline add: (CapturedElement) -> Unit,
 ): CompositeEncoder =
     when {
         descriptor.kind == StructureKind.LIST ->
-            CapturingEncoder.forArray(config, serializersModule, descriptor, depth) {
+            CapturingEncoder.forArray(config, serializersModule, descriptor, nestingDepth) {
                 add(CapturedElement.Array(it))
             }
         descriptor.isObjectKind() || descriptor.kind == StructureKind.MAP ->
-            CapturingEncoder.forObject(config, serializersModule, descriptor, depth) {
+            CapturingEncoder.forObject(config, serializersModule, descriptor, nestingDepth) {
                 add(CapturedElement.Object(it))
             }
         else -> this

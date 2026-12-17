@@ -39,7 +39,7 @@ internal class UnsignedNumberDecoder(
                         value::class.simpleName ?: "unknown",
                     )
             }
-        val exact = if (matchesNumberGrammar(lexeme)) exactUnsignedValue(lexeme) else null
+        val exact = if (matchesNumberGrammar(lexeme)) exactULongOrNull(lexeme) else null
         if (exact == null || exact > max) {
             throw KtoonDecodingException("Cannot decode '$lexeme' as $target")
         }

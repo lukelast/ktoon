@@ -27,7 +27,7 @@ internal abstract class MapPrimitiveEncoder(
 
     protected open fun beginEntry(index: Int) = Unit
 
-    protected abstract fun writeMapValue(key: String, value: String)
+    protected abstract fun writeMapValue(key: String, valueToken: String)
 
     protected abstract fun beginMapValue(
         key: String,

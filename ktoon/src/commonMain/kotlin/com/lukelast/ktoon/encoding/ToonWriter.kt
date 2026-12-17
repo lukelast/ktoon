@@ -35,19 +35,25 @@ internal class ToonWriter(val config: KtoonConfiguration) {
 
     /** Writes a raw key with §7.3 quoting and no trailing punctuation, as used in headers. */
     inline fun writeKeyToken(key: String) {
-        write(StringQuoting.quote(key, StringQuoting.QuotingContext.OBJECT_KEY, delimiterChar))
+        write(
+            StringQuoting.quoteIfNeeded(
+                key,
+                StringQuoting.QuotingContext.OBJECT_KEY,
+                delimiterChar,
+            ),
+        )
     }
 
-    inline fun writeKey(key: String) {
+    inline fun writeKeyWithColon(key: String) {
         writeKeyToken(key)
         write(':')
     }
 
     /** The key is raw and the value is already encoded. */
-    inline fun writeKeyValue(key: String, value: String) {
-        writeKey(key)
+    inline fun writeKeyValue(key: String, valueToken: String) {
+        writeKeyWithColon(key)
         writeSpace()
-        write(value)
+        write(valueToken)
     }
 
     inline fun write(value: String) {

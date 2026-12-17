@@ -5,11 +5,11 @@ import com.lukelast.ktoon.KtoonParsingException
 import com.lukelast.ktoon.util.isAsciiDigit
 
 /** A prepared line. The enclosing scope determines its meaning (§5.2). */
-internal data class Token(val content: String, val depth: Int, val line: Int)
+internal data class PreparedLine(val content: String, val depth: Int, val lineNumber: Int)
 
 /** Prepares physical lines in the order specified by §12, preserving source line numbers. */
 internal class ToonLexer(private val input: String, private val config: KtoonConfiguration) {
-    fun tokenize(): List<Token> = buildList {
+    fun prepareLines(): List<PreparedLine> = buildList {
         for ((index, raw) in input.removePrefix("\uFEFF").splitToSequence('\n').withIndex()) {
             val line = raw.removeSuffix("\r").trimEnd(' ')
             if (line.trimStart(' ').startsWith('#')) continue
@@ -17,7 +17,7 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
         }
     }
 
-    private fun prepareLine(line: String, number: Int): Token {
+    private fun prepareLine(line: String, number: Int): PreparedLine {
         var spaces = 0
         var tabs = 0
         for (char in line) {
@@ -34,7 +34,11 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
             )
         }
         // §14.4: tabs each count as a level. Discard any fractional space level.
-        return Token(line.substring(spaces + tabs), tabs + spaces / config.indentSize, number)
+        return PreparedLine(
+            line.substring(spaces + tabs),
+            tabs + spaces / config.indentSize,
+            number,
+        )
     }
 }
 
@@ -42,10 +46,10 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
 internal sealed interface LineValue {
     data class Scalar(val content: String) : LineValue
 
-    data class Key(val name: String, val inlineValue: String) : LineValue
+    data class KeyValue(val keyToken: String, val inlineValue: String) : LineValue
 
     data class Header(
-        val key: String,
+        val keyToken: String,
         val lengthText: String,
         val keyed: Boolean,
         val delimiter: KtoonConfiguration.Delimiter,
@@ -61,7 +65,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
         val bracket = findUnquoted(content, '[')
         return if (bracket in 0 until colon) parseHeader(content, bracket)
         else
-            LineValue.Key(
+            LineValue.KeyValue(
                 content.substring(0, colon).trimSpaces(),
                 content.substring(colon + 1).trimSpaces(),
             )
@@ -91,7 +95,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
             malformed("whitespace between key and bracket segment")
         }
 
-        val key = content.substring(0, bracketStart)
+        val keyToken = content.substring(0, bracketStart)
         val bracket = content.substring(bracketStart + 1, bracketEnd)
 
         // Parse the bracket segment: N, optional ':' (keyed), optional delimiter symbol.
@@ -155,7 +159,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
             malformed("content after a fields-bearing header's colon")
         }
 
-        return LineValue.Header(key, lengthStr, keyed, delimiter, fields, inline)
+        return LineValue.Header(keyToken, lengthStr, keyed, delimiter, fields, inline)
     }
 
     /** Finds the unquoted '}' matching the unquoted '{' at [openIndex], or -1. */
@@ -205,15 +209,15 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
                 if (containsOtherDelimiter(entry, delimiter)) return null
                 nodes.add(FieldNode(entry, null))
             } else {
-                val name = entry.substring(0, braceStart)
-                if (name.endsWith(' ') || name.endsWith('\t')) return null
-                if (name.isEmpty() || containsOtherDelimiter(name, delimiter)) return null
+                val nameToken = entry.substring(0, braceStart)
+                if (nameToken.endsWith(' ') || nameToken.endsWith('\t')) return null
+                if (nameToken.isEmpty() || containsOtherDelimiter(nameToken, delimiter)) return null
                 val braceEnd = findMatchingBrace(entry, braceStart)
                 if (braceEnd != entry.length - 1) return null
                 val group =
                     parseFieldList(entry.substring(braceStart + 1, braceEnd), delimiter, depth + 1)
                         ?: return null
-                nodes.add(FieldNode(name, group))
+                nodes.add(FieldNode(nameToken, group))
             }
         }
         return nodes
@@ -283,7 +287,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
  * One member of a header's field list: a field name (raw, possibly quoted) optionally carrying a
  * nested field group (§6, §9.3).
  */
-internal data class FieldNode(val name: String, val group: List<FieldNode>?)
+internal data class FieldNode(val nameToken: String, val group: List<FieldNode>?)
 
 /** Total number of leaf fields under [nodes], via a depth-first walk. */
 internal fun leafFieldCount(nodes: List<FieldNode>): Int {

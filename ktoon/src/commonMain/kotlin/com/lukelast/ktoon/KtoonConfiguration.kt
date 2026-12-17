@@ -59,7 +59,7 @@ data class KtoonConfiguration(
     }
 }
 
-/** Builder class for constructing ToonConfiguration instances. */
+/** Builder class for constructing [KtoonConfiguration] instances. */
 class KtoonConfigurationBuilder {
     /** Delimiter character used to separate values in inline arrays and tabular format. */
     var delimiter: KtoonConfiguration.Delimiter = KtoonConfiguration.Delimiter.COMMA

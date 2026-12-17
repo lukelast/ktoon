@@ -10,7 +10,7 @@ internal class ToonMapEncoder(
     private val writer: ToonWriter,
     serializersModule: SerializersModule,
     private val indentLevel: Int,
-    private val depth: Int,
+    private val nestingDepth: Int,
     private val isRoot: Boolean,
 ) :
     MapPrimitiveEncoder(
@@ -20,7 +20,7 @@ internal class ToonMapEncoder(
     ) {
 
     init {
-        config.checkEncoderNesting(depth)
+        config.checkEncoderNesting(nestingDepth)
     }
 
     override fun beginEntry(index: Int) {
@@ -28,8 +28,9 @@ internal class ToonMapEncoder(
         writer.writeIndent(indentLevel)
     }
 
-    override fun writeMapValue(key: String, value: String) = writer.writeKeyValue(key, value)
+    override fun writeMapValue(key: String, valueToken: String) =
+        writer.writeKeyValue(key, valueToken)
 
     override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder =
-        beginToonStructure(descriptor, writer, depth + 1, key, indentLevel)
+        beginToonStructure(descriptor, writer, nestingDepth + 1, key, indentLevel)
 }

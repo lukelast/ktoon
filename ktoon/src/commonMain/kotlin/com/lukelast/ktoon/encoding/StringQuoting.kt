@@ -32,13 +32,18 @@ private const val LITERAL_TRUE = "true"
 private const val LITERAL_NULL = "null"
 private const val LITERAL_FALSE = "false"
 
-/** Utility for quoting and unquoting strings according to TOON format rules. */
+/**
+ * Decides when a string needs quotes and escapes it for encoding (§7). For the inverse, see
+ * [com.lukelast.ktoon.decoding.unquote].
+ */
 internal object StringQuoting {
 
     enum class QuotingContext {
         OBJECT_KEY,
         OBJECT_VALUE,
-        ARRAY_ELEMENT,
+
+        /** A value captured before its final position (field, cell or array element) is known. */
+        CAPTURED_VALUE,
 
         /** A primitive that is the whole document, where the first character starts the file. */
         ROOT_VALUE,
@@ -120,7 +125,7 @@ internal object StringQuoting {
         // Numeric state tracking
         var seenDot = false
         var seenExp = false
-        var seenDigit = false
+        var seenDigitInPart = false
 
         for (i in 0 until len) {
             val c = str[i]
@@ -142,17 +147,17 @@ internal object StringQuoting {
             // 3. Update Numeric State
             if (isNumericLike) {
                 if (c.isAsciiDigit()) {
-                    seenDigit = true
+                    seenDigitInPart = true
                 } else if (c == '.') {
                     // §7.2's regex needs a digit before the dot (".5" stays bare) and at least
                     // one after it before any exponent ("1.e5" stays bare)
-                    if (seenDot || seenExp || !seenDigit) isNumericLike = false
+                    if (seenDot || seenExp || !seenDigitInPart) isNumericLike = false
                     seenDot = true
-                    seenDigit = false
+                    seenDigitInPart = false
                 } else if (c == 'e' || c == 'E') {
-                    if (seenExp || !seenDigit) isNumericLike = false
+                    if (seenExp || !seenDigitInPart) isNumericLike = false
                     seenExp = true
-                    seenDigit = false // Need digits after E
+                    seenDigitInPart = false // Need digits after E
                 } else if (c == '+' || c == '-') {
                     // §7.2: a leading sign keeps the token numeric-like ("+1" must be quoted);
                     // otherwise a sign is only allowed directly after the exponent marker.
@@ -183,7 +188,7 @@ internal object StringQuoting {
         return false
     }
 
-    fun quote(
+    fun quoteIfNeeded(
         str: String,
         context: QuotingContext = QuotingContext.OBJECT_VALUE,
         delimiter: Char = KtoonConfiguration.Delimiter.COMMA.char,

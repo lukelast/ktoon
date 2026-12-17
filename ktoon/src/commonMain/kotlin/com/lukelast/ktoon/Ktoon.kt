@@ -1,8 +1,8 @@
 package com.lukelast.ktoon
 
-import com.lukelast.ktoon.decoding.ToonDecoder
 import com.lukelast.ktoon.decoding.ToonLexer
 import com.lukelast.ktoon.decoding.ToonParser
+import com.lukelast.ktoon.decoding.ToonRootDecoder
 import com.lukelast.ktoon.encoding.ToonRootEncoder
 import com.lukelast.ktoon.encoding.ToonWriter
 import com.lukelast.ktoon.serializers.KtoonJsonElementSerializer
@@ -88,15 +88,15 @@ class Ktoon(
     @Suppress("TooGenericExceptionCaught")
     override fun <T> decodeFromString(deserializer: DeserializationStrategy<T>, string: String): T {
         try {
-            // Tokenize the input
+            // Prepare the input lines
             val lexer = ToonLexer(string, configuration)
-            val tokens = lexer.tokenize()
+            val lines = lexer.prepareLines()
 
-            // Parse tokens into structured data
-            val parser = ToonParser(tokens, configuration)
+            // Parse lines into structured data
+            val parser = ToonParser(lines, configuration)
 
             // Decode using kotlinx.serialization
-            val decoder = ToonDecoder(parser, serializersModule, configuration)
+            val decoder = ToonRootDecoder(parser, serializersModule, configuration)
             return decoder.decodeSerializableValue(deserializer)
         } catch (e: KtoonException) {
             throw e

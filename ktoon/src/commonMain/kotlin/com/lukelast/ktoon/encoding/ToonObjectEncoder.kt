@@ -11,7 +11,7 @@ internal class ToonObjectEncoder(
     private val writer: ToonWriter,
     serializersModule: SerializersModule,
     private val indentLevel: Int,
-    private val depth: Int,
+    private val nestingDepth: Int,
     private val isRoot: Boolean,
 ) :
     PrimitiveEncoder(
@@ -21,7 +21,7 @@ internal class ToonObjectEncoder(
     ) {
 
     init {
-        config.checkEncoderNesting(depth)
+        config.checkEncoderNesting(nestingDepth)
     }
 
     private var currentKey: String? = null
@@ -53,6 +53,6 @@ internal class ToonObjectEncoder(
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         val key = currentKey ?: error("Current key is null for structure start")
-        return beginToonStructure(descriptor, writer, depth + 1, key, indentLevel)
+        return beginToonStructure(descriptor, writer, nestingDepth + 1, key, indentLevel)
     }
 }

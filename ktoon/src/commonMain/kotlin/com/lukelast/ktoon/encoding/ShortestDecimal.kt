@@ -49,7 +49,7 @@ private fun roundInInterval(
     var lo = lower
     var hi = upper
     var digits = value
-    var power = exponent
+    var decimalExponent = exponent
     var last = 0
     var sticky = tail
     while ((lo + RADIX - 1) / RADIX <= hi / RADIX) {
@@ -58,12 +58,12 @@ private fun roundInInterval(
         sticky = sticky || last != 0
         last = (digits % RADIX).toInt()
         digits /= RADIX
-        power++
+        decimalExponent++
     }
     // Round only once. At an asymmetric boundary the nearest decimal may lie outside.
-    val roundTieUp = sticky || digits and 1L != 0L
-    if (last > HALF || (last == HALF && roundTieUp)) digits++
-    return ShortestDecimal(digits.coerceIn(lo, hi), power)
+    val roundUpOnFive = sticky || digits and 1L != 0L
+    if (last > HALF || (last == HALF && roundUpOnFive)) digits++
+    return ShortestDecimal(digits.coerceIn(lo, hi), decimalExponent)
 }
 
 private const val BASE = 1_000_000_000

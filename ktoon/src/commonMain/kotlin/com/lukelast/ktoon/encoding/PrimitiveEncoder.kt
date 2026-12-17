@@ -42,7 +42,7 @@ internal abstract class PrimitiveEncoder(
     override fun encodeDouble(value: Double) = writePrimitive(NumberNormalizer.normalize(value))
 
     override fun encodeString(value: String) =
-        writePrimitive(StringQuoting.quote(value, textContext, config.delimiter.char))
+        writePrimitive(StringQuoting.quoteIfNeeded(value, textContext, config.delimiter.char))
 
     final override fun encodeChar(value: Char) = encodeString(value.toString())
 

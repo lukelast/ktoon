@@ -83,16 +83,16 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
                 ListSerializer(this).serialize(encoder, value)
             }
             is JsonObject -> {
-                val descriptor =
+                val objectDescriptor =
                     buildClassSerialDescriptor("JsonObject") {
                         value.keys.forEach { k -> element(k, descriptor) }
                     }
-                val composite = encoder.beginStructure(descriptor)
+                val composite = encoder.beginStructure(objectDescriptor)
                 var index = 0
                 for ((_, v) in value) {
-                    composite.encodeSerializableElement(descriptor, index++, this, v)
+                    composite.encodeSerializableElement(objectDescriptor, index++, this, v)
                 }
-                composite.endStructure(descriptor)
+                composite.endStructure(objectDescriptor)
             }
         }
     }
