@@ -1,13 +1,5 @@
 package com.lukelast.ktoon.encoding
 
-import com.lukelast.ktoon.KtoonConfiguration
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.SerialKind
-import kotlinx.serialization.descriptors.StructureKind
-
-/** §9.5: a keyed tabular object has at least two entries. */
-private const val MIN_KEYED_ENTRIES = 2
-
 /** One entry of a tabular or keyed header's field list; a group is a nested-uniform column. */
 internal class FieldNode(val name: String, val group: List<FieldNode>?)
 
@@ -16,10 +8,8 @@ internal class FieldNode(val name: String, val group: List<FieldNode>?)
  * tabular (with nested field groups), list, or keyed tabular.
  */
 @Suppress("TooManyFunctions")
-internal class ElementWriter(
-    private val writer: ToonWriter,
-    private val config: KtoonConfiguration,
-) {
+internal class ElementWriter(private val writer: ToonWriter) {
+    private val config = writer.config
 
     /** The position a value occupies, which constrains the forms available to it (§9, §10). */
     enum class ArrayPosition {
@@ -90,34 +80,6 @@ internal class ElementWriter(
             }
             return nodes
         }
-
-        /**
-         * Cheap descriptor pre-gate for keyed tabular capture: a keyed object needs at least two
-         * object-shaped entries (§9.5). A field that is not object-shaped may still be omitted
-         * during serialization, so it cannot rule the object out — the captured values decide. This
-         * only avoids capturing objects that obviously cannot qualify.
-         */
-        fun couldBeKeyed(descriptor: SerialDescriptor): Boolean =
-            when (descriptor.kind) {
-                StructureKind.MAP ->
-                    descriptor.elementsCount >= 2 &&
-                        isObjectLike(descriptor.getElementDescriptor(1))
-                StructureKind.CLASS,
-                StructureKind.OBJECT ->
-                    (0 until descriptor.elementsCount).count {
-                        isObjectLike(descriptor.getElementDescriptor(it))
-                    } >= MIN_KEYED_ENTRIES
-                else -> false
-            }
-
-        private fun isObjectLike(descriptor: SerialDescriptor): Boolean =
-            when (descriptor.kind) {
-                StructureKind.CLASS,
-                StructureKind.OBJECT,
-                StructureKind.MAP,
-                SerialKind.CONTEXTUAL -> true
-                else -> false
-            }
     }
 
     private fun quoteKey(value: String) =

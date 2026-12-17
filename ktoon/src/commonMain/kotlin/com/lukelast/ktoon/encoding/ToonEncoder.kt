@@ -1,11 +1,8 @@
 package com.lukelast.ktoon.encoding
 
-import com.lukelast.ktoon.KtoonConfiguration
-import com.lukelast.ktoon.util.isObjectKind
 import com.lukelast.ktoon.util.isUnsignedDescriptor
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.encoding.CompositeEncoder
 import kotlinx.serialization.encoding.Encoder
@@ -16,9 +13,9 @@ import kotlinx.serialization.modules.SerializersModule
 @Suppress("TooManyFunctions")
 internal class ToonEncoder(
     private val writer: ToonWriter,
-    private val config: KtoonConfiguration,
     override val serializersModule: SerializersModule,
 ) : AbstractEncoder(), ToonNumberSink {
+    private val config = writer.config
 
     override fun encodeNumberLiteral(literal: String) =
         writer.write(NumberNormalizer.normalizeLiteral(literal))
@@ -64,49 +61,7 @@ internal class ToonEncoder(
         }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
-        when {
-            descriptor.isObjectKind() -> {
-                if (ElementWriter.couldBeKeyed(descriptor)) {
-                    // §9.5: capture first so keyed tabular form can be selected from the values
-                    ElementCapturer.forObject(config, serializersModule, descriptor, depth = 1) {
-                        entries ->
-                        ElementWriter(writer, config).writeRootObject(entries)
-                    }
-                } else {
-                    ToonObjectEncoder(
-                        rawWriter = writer,
-                        config = config,
-                        serializersModule = serializersModule,
-                        indentLevel = 0,
-                        depth = 1,
-                        isRoot = true,
-                    )
-                }
-            }
-            descriptor.kind == StructureKind.MAP ->
-                if (ElementWriter.couldBeKeyed(descriptor)) {
-                    MapElementCapturer(config, serializersModule, depth = 1) { entries ->
-                        ElementWriter(writer, config).writeRootObject(entries)
-                    }
-                } else {
-                    ToonMapEncoder(
-                        writer = writer,
-                        config = config,
-                        serializersModule = serializersModule,
-                        indentLevel = 0,
-                        depth = 1,
-                        isRoot = true,
-                    )
-                }
-            descriptor.kind == StructureKind.LIST ->
-                // §9: capture first so the array's form follows from the elements themselves
-                ElementCapturer.forArray(config, serializersModule, descriptor, depth = 1) {
-                    elements ->
-                    ElementWriter(writer, config)
-                        .writeArray(null, elements, 0, ElementWriter.ArrayPosition.ROOT)
-                }
-            else -> this
-        }
+        beginToonStructure(descriptor, writer, depth = 1)
 
     override fun endStructure(descriptor: SerialDescriptor) = Unit
 }

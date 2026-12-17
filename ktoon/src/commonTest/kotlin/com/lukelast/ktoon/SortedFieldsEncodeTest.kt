@@ -72,4 +72,29 @@ class SortedFieldsEncodeTest {
 
         assertEquals(expected, encoded.trim())
     }
+
+    @Test
+    fun `sorted fields keep complete arrays and keyed tables`() {
+        @Serializable data class Score(val points: Int)
+        @Serializable data class Report(val scores: Map<String, Score>, val rounds: List<Int>)
+
+        val report = Report(linkedMapOf("bob" to Score(3), "amy" to Score(5)), listOf(1, 2))
+        val toon = Ktoon { sortFields = true }
+        assertEquals(
+            "rounds[2]: 1,2\nscores[2:]{points}:\n  bob: 3\n  amy: 5",
+            toon.encodeToString(report),
+        )
+    }
+
+    @Test
+    fun `sorted fields keep a nested map with array values in entry order`() {
+        @Serializable data class Report(val scores: Map<String, List<Int>>, val name: String)
+
+        val report = Report(linkedMapOf("team b" to listOf(3, 5), "a" to emptyList()), "final")
+        val toon = Ktoon { sortFields = true }
+        assertEquals(
+            "name: final\nscores:\n  \"team b\"[2]: 3,5\n  a: []",
+            toon.encodeToString(report),
+        )
+    }
 }

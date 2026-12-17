@@ -1,12 +1,9 @@
 package com.lukelast.ktoon.encoding
 
-import com.lukelast.ktoon.KtoonConfiguration
 import com.lukelast.ktoon.KtoonEncodingException
-import com.lukelast.ktoon.util.isObjectKind
 import com.lukelast.ktoon.util.isUnsignedDescriptor
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.encoding.CompositeEncoder
 import kotlinx.serialization.encoding.Encoder
@@ -14,16 +11,15 @@ import kotlinx.serialization.modules.SerializersModule
 
 /** Encoder for TOON maps (key-value pairs). */
 @OptIn(ExperimentalSerializationApi::class)
-@Suppress("TooManyFunctions", "LongParameterList")
+@Suppress("TooManyFunctions")
 internal class ToonMapEncoder(
     private val writer: ToonWriter,
-    private val config: KtoonConfiguration,
     override val serializersModule: SerializersModule,
     private val indentLevel: Int,
     private val depth: Int,
-    private val isRoot: Boolean = false,
-    private val onEnd: (() -> Unit)? = null,
+    private val isRoot: Boolean,
 ) : AbstractEncoder(), ToonNumberSink {
+    private val config = writer.config
 
     init {
         config.checkEncoderNesting(depth)
@@ -111,60 +107,7 @@ internal class ToonMapEncoder(
         require(!isKey) { "TOON does not support complex keys in maps" }
         val key = currentKey ?: error("Map value structure started without preceding key")
         currentKey = null
-        return delegateStructure(descriptor, key)
-    }
-
-    private fun delegateStructure(descriptor: SerialDescriptor, key: String): CompositeEncoder {
-        return when {
-            descriptor.kind == StructureKind.LIST -> {
-                // §9: capture first so the array's form follows from the elements themselves
-                ElementCapturer.forArray(config, serializersModule, descriptor, depth + 1) {
-                    elements ->
-                    ElementWriter(writer, config)
-                        .writeArray(key, elements, indentLevel, ElementWriter.ArrayPosition.FIELD)
-                }
-            }
-            descriptor.isObjectKind() -> {
-                if (ElementWriter.couldBeKeyed(descriptor)) {
-                    ElementCapturer.forObject(config, serializersModule, descriptor, depth + 1) {
-                        entries ->
-                        ElementWriter(writer, config).writeObjectField(key, entries, indentLevel)
-                    }
-                } else {
-                    writer.writeKey(quoteKey(key))
-                    ToonObjectEncoder(
-                        rawWriter = writer,
-                        config = config,
-                        serializersModule = serializersModule,
-                        indentLevel = indentLevel + 1,
-                        depth = depth + 1,
-                        isRoot = false,
-                    )
-                }
-            }
-            descriptor.kind == StructureKind.MAP -> {
-                if (ElementWriter.couldBeKeyed(descriptor)) {
-                    MapElementCapturer(config, serializersModule, depth + 1) { entries ->
-                        ElementWriter(writer, config).writeObjectField(key, entries, indentLevel)
-                    }
-                } else {
-                    writer.writeKey(quoteKey(key))
-                    ToonMapEncoder(
-                        writer = writer,
-                        config = config,
-                        serializersModule = serializersModule,
-                        indentLevel = indentLevel + 1,
-                        depth = depth + 1,
-                        isRoot = false,
-                    )
-                }
-            }
-            else -> this
-        }
-    }
-
-    override fun endStructure(descriptor: SerialDescriptor) {
-        onEnd?.invoke()
+        return beginToonStructure(descriptor, writer, depth + 1, key, indentLevel)
     }
 
     private fun quoteValue(value: String) =

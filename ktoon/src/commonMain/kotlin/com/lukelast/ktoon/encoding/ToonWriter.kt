@@ -14,7 +14,7 @@ import com.lukelast.ktoon.KtoonConfiguration
  * - inlining was shown to increase performance a few percent while benchmarking.
  */
 @Suppress("NOTHING_TO_INLINE", "TooManyFunctions")
-internal class ToonWriter(private val config: KtoonConfiguration) {
+internal class ToonWriter(val config: KtoonConfiguration) {
     private var array: CharArray = CharArray(2048)
     private var size = 0
     private var atLineStart = true

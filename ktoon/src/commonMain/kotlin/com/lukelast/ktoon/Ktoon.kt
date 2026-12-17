@@ -61,7 +61,7 @@ class Ktoon(
     @Suppress("TooGenericExceptionCaught")
     override fun <T> encodeToString(serializer: SerializationStrategy<T>, value: T): String {
         val writer = ToonWriter(configuration)
-        val encoder = ToonEncoder(writer, configuration, serializersModule)
+        val encoder = ToonEncoder(writer, serializersModule)
 
         try {
             encoder.encodeSerializableValue(serializer, value)

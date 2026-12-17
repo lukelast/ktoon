@@ -48,15 +48,19 @@ private constructor(
     }
 
     companion object {
-        /** Captures the fields of an object, a Kotlin object, or a polymorphic wrapper. */
+        /** Maps and objects deliver the same named fields, but maps serialize keys separately. */
         fun forObject(
             config: KtoonConfiguration,
             serializersModule: SerializersModule,
             descriptor: SerialDescriptor,
             depth: Int,
             onComplete: CaptureSink.Fields,
-        ): ElementCapturer =
-            ElementCapturer(config, serializersModule, descriptor, depth, onComplete)
+        ): CompositeEncoder =
+            if (descriptor.kind == StructureKind.MAP) {
+                MapElementCapturer(config, serializersModule, depth, onComplete)
+            } else {
+                ElementCapturer(config, serializersModule, descriptor, depth, onComplete)
+            }
 
         /** Captures the elements of an array, which have positions rather than names. */
         fun forArray(
@@ -150,21 +154,7 @@ private constructor(
         }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
-        when {
-            descriptor.kind == StructureKind.LIST ->
-                forArray(config, serializersModule, descriptor, depth + 1) {
-                    add(EncodedElement.NestedArray(it))
-                }
-            descriptor.isObjectKind() ->
-                forObject(config, serializersModule, descriptor, depth + 1) {
-                    add(EncodedElement.Structure(it))
-                }
-            descriptor.kind == StructureKind.MAP ->
-                MapElementCapturer(config, serializersModule, depth + 1) {
-                    add(EncodedElement.Structure(it))
-                }
-            else -> this
-        }
+        captureChild(descriptor, config, depth + 1) { add(it) }
 
     override fun endStructure(descriptor: SerialDescriptor) {
         when (sink) {
@@ -190,11 +180,11 @@ private constructor(
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Suppress("TooManyFunctions")
-internal class MapElementCapturer(
+private class MapElementCapturer(
     private val config: KtoonConfiguration,
     override val serializersModule: SerializersModule,
     private val depth: Int,
-    private val onComplete: (List<Pair<String, EncodedElement>>) -> Unit,
+    private val onComplete: CaptureSink.Fields,
 ) : AbstractEncoder(), ToonNumberSink {
 
     init {
@@ -279,24 +269,29 @@ internal class MapElementCapturer(
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         require(!isKey) { "TOON does not support complex keys in maps" }
-        return when {
-            descriptor.kind == StructureKind.LIST ->
-                ElementCapturer.forArray(config, serializersModule, descriptor, depth + 1) {
-                    addValue(EncodedElement.NestedArray(it))
-                }
-            descriptor.isObjectKind() ->
-                ElementCapturer.forObject(config, serializersModule, descriptor, depth + 1) {
-                    addValue(EncodedElement.Structure(it))
-                }
-            descriptor.kind == StructureKind.MAP ->
-                MapElementCapturer(config, serializersModule, depth + 1) {
-                    addValue(EncodedElement.Structure(it))
-                }
-            else -> this
-        }
+        return captureChild(descriptor, config, depth + 1) { addValue(it) }
     }
 
     override fun endStructure(descriptor: SerialDescriptor) {
-        onComplete(entries)
+        onComplete.complete(entries)
     }
 }
+
+/** A captured parent needs all of its children, even those we could otherwise stream. */
+private inline fun CompositeEncoder.captureChild(
+    descriptor: SerialDescriptor,
+    config: KtoonConfiguration,
+    depth: Int,
+    crossinline add: (EncodedElement) -> Unit,
+): CompositeEncoder =
+    when {
+        descriptor.kind == StructureKind.LIST ->
+            ElementCapturer.forArray(config, serializersModule, descriptor, depth) {
+                add(EncodedElement.NestedArray(it))
+            }
+        descriptor.isObjectKind() || descriptor.kind == StructureKind.MAP ->
+            ElementCapturer.forObject(config, serializersModule, descriptor, depth) {
+                add(EncodedElement.Structure(it))
+            }
+        else -> this
+    }
