@@ -1,10 +1,7 @@
 package com.lukelast.ktoon.encoding
 
-/**
- * Writes captured [EncodedElement] trees, selecting the form each value MUST take under §9: inline,
- * tabular (with nested field groups), list, or keyed tabular.
- */
-internal class ElementWriter(private val writer: ToonWriter) {
+/** Selects the §9 layout for each [CapturedElement] and writes it to the output. */
+internal class CapturedElementWriter(private val writer: ToonWriter) {
     /** The position a value occupies, which constrains the forms available to it (§9, §10). */
     enum class ArrayPosition {
         ROOT,
@@ -19,7 +16,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
     /**
      * Writes a captured root object: keyed tabular when eligible (§9.5), plain fields otherwise.
      */
-    fun writeRootObject(entries: List<Pair<String, EncodedElement>>) {
+    fun writeRootObject(entries: List<Pair<String, CapturedElement>>) {
         val columns = detectKeyedSchema(entries)
         if (columns != null) {
             writer.writeKeyedTable(null, entries, columns, 0)
@@ -38,7 +35,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
      */
     fun writeObjectField(
         name: String,
-        entries: List<Pair<String, EncodedElement>>,
+        entries: List<Pair<String, CapturedElement>>,
         indentLevel: Int,
     ) {
         val columns = detectKeyedSchema(entries)
@@ -50,12 +47,12 @@ internal class ElementWriter(private val writer: ToonWriter) {
         }
     }
 
-    private fun writeField(name: String, element: EncodedElement, indentLevel: Int) {
+    private fun writeField(name: String, element: CapturedElement, indentLevel: Int) {
         when (element) {
-            is EncodedElement.Primitive -> writer.writeKeyValue(name, element.value)
-            is EncodedElement.NestedArray ->
+            is CapturedElement.Primitive -> writer.writeKeyValue(name, element.value)
+            is CapturedElement.Array ->
                 writeArray(name, element.elements, indentLevel, ArrayPosition.FIELD)
-            is EncodedElement.Structure -> writeObjectField(name, element.entries, indentLevel)
+            is CapturedElement.Object -> writeObjectField(name, element.entries, indentLevel)
         }
     }
 
@@ -64,7 +61,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
      * field continues the current line (list-item objects, §10).
      */
     private fun writeNestedFields(
-        entries: List<Pair<String, EncodedElement>>,
+        entries: List<Pair<String, CapturedElement>>,
         indentLevel: Int,
         firstInline: Boolean,
     ) {
@@ -81,7 +78,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
 
     fun writeArray(
         key: String?,
-        elements: List<EncodedElement>,
+        elements: List<CapturedElement>,
         indentLevel: Int,
         position: ArrayPosition,
     ) {
@@ -89,7 +86,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
             writeEmptyArray(key, position)
             return
         }
-        if (elements.all { it is EncodedElement.Primitive }) {
+        if (elements.all { it is CapturedElement.Primitive }) {
             writeInline(key, elements)
             return
         }
@@ -114,37 +111,37 @@ internal class ElementWriter(private val writer: ToonWriter) {
         }
     }
 
-    private fun writeInline(key: String?, elements: List<EncodedElement>) {
+    private fun writeInline(key: String?, elements: List<CapturedElement>) {
         writer.writeArrayHeader(key, elements.size)
         writer.writeSpace()
         elements.forEachIndexed { i, e ->
-            writer.write((e as EncodedElement.Primitive).value)
+            writer.write((e as CapturedElement.Primitive).value)
             if (i < elements.lastIndex) writer.writeDelimiter()
         }
     }
 
-    private fun writeListArray(key: String?, elements: List<EncodedElement>, indentLevel: Int) {
+    private fun writeListArray(key: String?, elements: List<CapturedElement>, indentLevel: Int) {
         writer.writeArrayHeader(key, elements.size)
         elements.forEach { writeListItem(it, indentLevel + 1) }
     }
 
-    private fun writeListItem(element: EncodedElement, indentLevel: Int) {
+    private fun writeListItem(element: CapturedElement, indentLevel: Int) {
         writer.writeNewline()
         writer.writeIndent(indentLevel)
         writer.writeDash()
         when (element) {
-            is EncodedElement.Primitive -> {
+            is CapturedElement.Primitive -> {
                 writer.writeSpace()
                 writer.write(element.value)
             }
-            is EncodedElement.Structure -> {
+            is CapturedElement.Object -> {
                 // §10: an empty-object list item is the bare marker "-"
                 if (element.entries.isNotEmpty()) {
                     writer.writeSpace()
                     writeNestedFields(element.entries, indentLevel, firstInline = true)
                 }
             }
-            is EncodedElement.NestedArray -> {
+            is CapturedElement.Array -> {
                 writer.writeSpace()
                 writeArray(null, element.elements, indentLevel, ArrayPosition.LIST_ITEM)
             }

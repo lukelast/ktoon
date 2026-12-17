@@ -5,7 +5,7 @@ import kotlinx.serialization.encoding.CompositeEncoder
 import kotlinx.serialization.modules.SerializersModule
 
 /** Root encoder for TOON format. */
-internal class ToonEncoder(
+internal class ToonRootEncoder(
     private val writer: ToonWriter,
     serializersModule: SerializersModule,
 ) : PrimitiveEncoder(writer.config, serializersModule, StringQuoting.QuotingContext.ROOT_VALUE) {

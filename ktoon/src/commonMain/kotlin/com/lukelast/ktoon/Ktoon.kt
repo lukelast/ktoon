@@ -3,7 +3,7 @@ package com.lukelast.ktoon
 import com.lukelast.ktoon.decoding.ToonDecoder
 import com.lukelast.ktoon.decoding.ToonLexer
 import com.lukelast.ktoon.decoding.ToonParser
-import com.lukelast.ktoon.encoding.ToonEncoder
+import com.lukelast.ktoon.encoding.ToonRootEncoder
 import com.lukelast.ktoon.encoding.ToonWriter
 import com.lukelast.ktoon.serializers.KtoonJsonElementSerializer
 import com.lukelast.ktoon.serializers.checkJsonNestingDepth
@@ -61,7 +61,7 @@ class Ktoon(
     @Suppress("TooGenericExceptionCaught")
     override fun <T> encodeToString(serializer: SerializationStrategy<T>, value: T): String {
         val writer = ToonWriter(configuration)
-        val encoder = ToonEncoder(writer, serializersModule)
+        val encoder = ToonRootEncoder(writer, serializersModule)
 
         try {
             encoder.encodeSerializableValue(serializer, value)

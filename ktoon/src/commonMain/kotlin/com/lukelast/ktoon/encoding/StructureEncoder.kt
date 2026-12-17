@@ -27,16 +27,16 @@ internal fun CompositeEncoder.beginToonStructure(
     val isMap = descriptor.kind == StructureKind.MAP
     return when {
         descriptor.kind == StructureKind.LIST ->
-            ElementCapturer.forArray(config, serializersModule, descriptor, depth) { elements ->
+            CapturingEncoder.forArray(config, serializersModule, descriptor, depth) { elements ->
                 val position =
-                    if (isRoot) ElementWriter.ArrayPosition.ROOT
-                    else ElementWriter.ArrayPosition.FIELD
-                ElementWriter(writer).writeArray(key, elements, indentLevel, position)
+                    if (isRoot) CapturedElementWriter.ArrayPosition.ROOT
+                    else CapturedElementWriter.ArrayPosition.FIELD
+                CapturedElementWriter(writer).writeArray(key, elements, indentLevel, position)
             }
         !isMap && !descriptor.isObjectKind() -> this
         descriptor.shouldSortFields(config) || descriptor.couldBeKeyed() ->
-            ElementCapturer.forObject(config, serializersModule, descriptor, depth) { entries ->
-                val output = ElementWriter(writer)
+            CapturingEncoder.forObject(config, serializersModule, descriptor, depth) { entries ->
+                val output = CapturedElementWriter(writer)
                 if (key == null) output.writeRootObject(entries)
                 else output.writeObjectField(key, entries, indentLevel)
             }

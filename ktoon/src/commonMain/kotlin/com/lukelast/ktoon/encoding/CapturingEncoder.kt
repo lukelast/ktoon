@@ -14,21 +14,16 @@ import kotlinx.serialization.modules.SerializersModule
  */
 internal sealed interface CaptureSink {
     fun interface Fields : CaptureSink {
-        fun complete(entries: List<Pair<String, EncodedElement>>)
+        fun complete(entries: List<Pair<String, CapturedElement>>)
     }
 
     fun interface Elements : CaptureSink {
-        fun complete(values: List<EncodedElement>)
+        fun complete(values: List<CapturedElement>)
     }
 }
 
-/**
- * Captures the values of one object or array during encoding, so that the form the value MUST take
- * under §9 can be selected once every value is known.
- *
- * Build one with [forObject] or [forArray]; the sink is the single record of which was captured.
- */
-internal class ElementCapturer
+/** Collects [CapturedElement] values for field sorting and table detection. */
+internal class CapturingEncoder
 private constructor(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
@@ -51,9 +46,9 @@ private constructor(
             onComplete: CaptureSink.Fields,
         ): CompositeEncoder =
             if (descriptor.kind == StructureKind.MAP) {
-                MapElementCapturer(config, serializersModule, depth, onComplete)
+                CapturingMapEncoder(config, serializersModule, depth, onComplete)
             } else {
-                ElementCapturer(config, serializersModule, descriptor, depth, onComplete)
+                CapturingEncoder(config, serializersModule, descriptor, depth, onComplete)
             }
 
         /** Captures the elements of an array, which have positions rather than names. */
@@ -63,17 +58,17 @@ private constructor(
             descriptor: SerialDescriptor,
             depth: Int,
             onComplete: CaptureSink.Elements,
-        ): ElementCapturer =
-            ElementCapturer(config, serializersModule, descriptor, depth, onComplete)
+        ): CapturingEncoder =
+            CapturingEncoder(config, serializersModule, descriptor, depth, onComplete)
     }
 
-    private val values = ArrayList<EncodedElement>()
+    private val values = ArrayList<CapturedElement>()
 
     /** Field names, parallel to [values]; left empty when capturing an array. */
     private val names = ArrayList<String>()
     private var currentIndex = -1
 
-    private fun add(value: EncodedElement) {
+    private fun add(value: CapturedElement) {
         if (sink is CaptureSink.Fields) names.add(descriptor.getElementName(currentIndex))
         values.add(value)
     }
@@ -87,7 +82,7 @@ private constructor(
         return true
     }
 
-    override fun writePrimitive(value: String) = add(EncodedElement.Primitive(value))
+    override fun writePrimitive(value: String) = add(CapturedElement.Primitive(value))
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
         captureChild(descriptor, config, depth + 1) { add(it) }
@@ -106,11 +101,8 @@ private constructor(
     }
 }
 
-/**
- * Captures map entries during encoding. Keys are captured raw (unquoted) so the writer can apply
- * key quoting; values are captured like [ElementCapturer] elements.
- */
-private class MapElementCapturer(
+/** Captures map entries in encounter order, leaving key quoting to [ToonWriter]. */
+private class CapturingMapEncoder(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
     private val depth: Int,
@@ -121,10 +113,10 @@ private class MapElementCapturer(
         config.checkEncoderNesting(depth)
     }
 
-    private val entries = mutableListOf<Pair<String, EncodedElement>>()
+    private val entries = mutableListOf<Pair<String, CapturedElement>>()
 
     override fun writeMapValue(key: String, value: String) {
-        entries.add(key to EncodedElement.Primitive(value))
+        entries.add(key to CapturedElement.Primitive(value))
     }
 
     override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder =
@@ -140,16 +132,16 @@ private inline fun CompositeEncoder.captureChild(
     descriptor: SerialDescriptor,
     config: KtoonConfiguration,
     depth: Int,
-    crossinline add: (EncodedElement) -> Unit,
+    crossinline add: (CapturedElement) -> Unit,
 ): CompositeEncoder =
     when {
         descriptor.kind == StructureKind.LIST ->
-            ElementCapturer.forArray(config, serializersModule, descriptor, depth) {
-                add(EncodedElement.NestedArray(it))
+            CapturingEncoder.forArray(config, serializersModule, descriptor, depth) {
+                add(CapturedElement.Array(it))
             }
         descriptor.isObjectKind() || descriptor.kind == StructureKind.MAP ->
-            ElementCapturer.forObject(config, serializersModule, descriptor, depth) {
-                add(EncodedElement.Structure(it))
+            CapturingEncoder.forObject(config, serializersModule, descriptor, depth) {
+                add(CapturedElement.Object(it))
             }
         else -> this
     }
