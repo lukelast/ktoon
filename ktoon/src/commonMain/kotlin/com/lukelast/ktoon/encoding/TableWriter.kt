@@ -1,6 +1,8 @@
 package com.lukelast.ktoon.encoding
 
-/** Writes a §9.3 tabular array. The optional field key is unquoted. */
+/**
+ * Writes a §9.3 tabular array. The optional field key is raw; §7.3 quoting is applied as needed.
+ */
 internal fun ToonWriter.writeTabularArray(
     key: String?,
     elements: List<CapturedElement>,
@@ -15,7 +17,10 @@ internal fun ToonWriter.writeTabularArray(
     }
 }
 
-/** Writes a §9.5 keyed table. Both the optional field key and entry keys are unquoted. */
+/**
+ * Writes a §9.5 keyed table. Both the optional field key and entry keys are raw; §7.3 quoting is
+ * applied as needed.
+ */
 internal fun ToonWriter.writeKeyedTable(
     key: String?,
     entries: List<Pair<String, CapturedElement>>,

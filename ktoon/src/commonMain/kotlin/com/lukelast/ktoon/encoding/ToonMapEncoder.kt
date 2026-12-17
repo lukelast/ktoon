@@ -13,7 +13,7 @@ internal class ToonMapEncoder(
     private val nestingDepth: Int,
     private val isRoot: Boolean,
 ) :
-    MapPrimitiveEncoder(
+    AbstractMapEncoder(
         writer.config,
         serializersModule,
         QuotingContext.OBJECT_VALUE,

@@ -1,7 +1,7 @@
 package com.lukelast.ktoon.encoding
 
 import com.lukelast.ktoon.KtoonConfiguration
-import com.lukelast.ktoon.util.isObjectKind
+import com.lukelast.ktoon.util.isFieldBasedObjectKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
@@ -31,7 +31,7 @@ internal fun CompositeEncoder.beginToonStructure(
                     else CapturedElementWriter.ArrayPosition.FIELD
                 CapturedElementWriter(writer).writeArray(key, elements, indentLevel, position)
             }
-        !isMap && !descriptor.isObjectKind() -> this
+        !isMap && !descriptor.isFieldBasedObjectKind() -> this
         descriptor.shouldSortFields(config) || descriptor.couldFormKeyedTable() ->
             CapturingEncoder.forObject(config, serializersModule, descriptor, nestingDepth) {
                 entries ->
@@ -73,4 +73,4 @@ private fun SerialDescriptor.couldFormKeyedTable(): Boolean =
     }
 
 private fun SerialDescriptor.couldEncodeAsObject(): Boolean =
-    isObjectKind() || kind == StructureKind.MAP || kind == SerialKind.CONTEXTUAL
+    isFieldBasedObjectKind() || kind == StructureKind.MAP || kind == SerialKind.CONTEXTUAL

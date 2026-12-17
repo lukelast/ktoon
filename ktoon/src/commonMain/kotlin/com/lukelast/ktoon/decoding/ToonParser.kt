@@ -7,8 +7,8 @@ import com.lukelast.ktoon.KtoonValidationException
 /**
  * Parser for prepared TOON lines that builds a logical value structure.
  *
- * Converts the flat list of lines from ToonLexer into a nested structure of ToonValue objects that
- * can be consumed by the decoder.
+ * Converts the flat list of lines from ToonLinePreprocessor into a nested structure of ToonValue
+ * objects that can be consumed by the decoder.
  *
  * Handles:
  * - Object structures (nested key-value pairs)
@@ -22,7 +22,7 @@ internal class ToonParser(
     private val lines: List<PreparedLine>,
     private val config: KtoonConfiguration,
 ) {
-    private var position = 0
+    private var firstUnconsumedIndex = 0
 
     private var insideHeaderSpan = false
 
@@ -30,7 +30,7 @@ internal class ToonParser(
     private var nextNonBlankIndex = findNextNonBlankIndex()
 
     private fun findNextNonBlankIndex(): Int {
-        var index = position
+        var index = firstUnconsumedIndex
         while (index < lines.size && lines[index].content.isEmpty()) index++
         return index
     }
@@ -45,13 +45,13 @@ internal class ToonParser(
                 line.lineNumber,
             )
         }
-        if (config.strictMode && insideHeaderSpan && position != nextNonBlankIndex) {
+        if (config.strictMode && insideHeaderSpan && firstUnconsumedIndex != nextNonBlankIndex) {
             throw KtoonValidationException(
                 "Blank lines are not allowed within an array or keyed header span in strict mode",
-                lines[position].lineNumber,
+                lines[firstUnconsumedIndex].lineNumber,
             )
         }
-        position = nextNonBlankIndex + 1
+        firstUnconsumedIndex = nextNonBlankIndex + 1
         nextNonBlankIndex = findNextNonBlankIndex()
         return line
     }
@@ -118,7 +118,7 @@ internal class ToonParser(
     private fun readValue(line: PreparedLine, content: String, isItem: Boolean): ToonValue {
         val value = ToonLineLexer(config, line.lineNumber).classify(content)
         return when {
-            value is LineValue.Scalar -> readScalar(value.content, line.lineNumber)
+            value is LineValue.Scalar -> readPrimitiveOrEmptyArray(value.content, line.lineNumber)
             value is LineValue.Header && value.keyToken.isEmpty() -> {
                 if (isItem && value.fields != null) {
                     throw KtoonParsingException(
@@ -133,7 +133,7 @@ internal class ToonParser(
         }
     }
 
-    private fun readScalar(content: String, lineNumber: Int): ToonValue =
+    private fun readPrimitiveOrEmptyArray(content: String, lineNumber: Int): ToonValue =
         if (content == "[]") withNesting(lineNumber) { ToonValue.Array(emptyList()) }
         else parsePrimitive(content, lineNumber)
 
@@ -165,7 +165,7 @@ internal class ToonParser(
                 val key = unquote(field.keyToken, lineNumber)
                 val value =
                     if (field.inlineValue.isEmpty()) readNestedObject(depth, lineNumber)
-                    else readScalar(field.inlineValue, lineNumber)
+                    else readPrimitiveOrEmptyArray(field.inlineValue, lineNumber)
                 insertProperty(properties, key, value, lineNumber)
             }
             is LineValue.Header -> {
@@ -219,8 +219,9 @@ internal class ToonParser(
             val fields = header.fields
             when {
                 fields != null -> readTable(header, fields, depth, lineNumber)
-                header.inlineValue.isNotEmpty() -> {
-                    val values = parseCells(header.inlineValue, delimiter, lineNumber)
+                header.inlineArrayText.isNotEmpty() -> {
+                    val values =
+                        parseDelimitedPrimitives(header.inlineArrayText, delimiter, lineNumber)
                     validateCount(header, values.size, lineNumber)
                     ToonValue.Array(values)
                 }
@@ -297,7 +298,11 @@ internal class ToonParser(
         return readValue(line, line.content.drop(1).trimStart(' '), isItem = true)
     }
 
-    private fun parseCells(content: String, delimiter: Char, lineNumber: Int): List<ToonValue> =
+    private fun parseDelimitedPrimitives(
+        content: String,
+        delimiter: Char,
+        lineNumber: Int,
+    ): List<ToonValue> =
         splitRespectingQuotes(content, delimiter).map {
             parsePrimitive(it.trimSpaces(), lineNumber)
         }
@@ -323,7 +328,8 @@ internal class ToonParser(
     ): ToonValue.Object {
         // A bare entry key has no cells (§9.5).
         val cells =
-            if (content.isEmpty()) emptyList() else parseCells(content, delimiter, lineNumber)
+            if (content.isEmpty()) emptyList()
+            else parseDelimitedPrimitives(content, delimiter, lineNumber)
         if (cells.size != leafCount) {
             throw KtoonValidationException(
                 "Row has ${cells.size} cells, expected $leafCount",
@@ -377,7 +383,7 @@ internal class ToonParser(
         // Check if value is quoted (§7.4 - quoting disambiguates type)
         val isQuoted = content.startsWith('"')
 
-        // Unquote if quoted
+        // Call this unconditionally: it also validates bare tokens, which it returns unchanged
         val unquoted = unquote(content, lineNumber)
 
         // If originally quoted, return as string (prevents parsing "42" as number, etc.)
@@ -399,7 +405,7 @@ internal class ToonParser(
         }
 
         // Try to parse as number under the normative grammar (§4)
-        val numberValue = tryParseNumber(unquoted)
+        val numberValue = parseNumberOrNull(unquoted)
         if (numberValue != null) {
             return numberValue
         }
@@ -410,7 +416,7 @@ internal class ToonParser(
 
     /** Tries to parse a string as a number. Returns null if not a valid number token. */
     @Suppress("ReturnCount")
-    private fun tryParseNumber(str: String): ToonValue? {
+    private fun parseNumberOrNull(str: String): ToonValue? {
         if (!matchesNumberGrammar(str)) return null
 
         // Whole numbers are classified from the digits, so a literal is only an Int or a Long when
@@ -424,7 +430,7 @@ internal class ToonParser(
             }
         }
 
-        val doubleValue = parseDecimalDouble(str)
+        val doubleValue = parseDecimalDoubleOrNull(str)
         if (doubleValue != null && doubleValue.isFinite()) {
             return ToonValue.Number(doubleValue, str)
         }

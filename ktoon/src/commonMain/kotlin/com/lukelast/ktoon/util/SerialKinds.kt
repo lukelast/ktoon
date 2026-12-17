@@ -15,7 +15,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * those two fields into the parent's field, row, or map slot.
  */
 @OptIn(ExperimentalSerializationApi::class)
-internal fun SerialDescriptor.isObjectKind(): Boolean =
+internal fun SerialDescriptor.isFieldBasedObjectKind(): Boolean =
     when (kind) {
         StructureKind.CLASS,
         StructureKind.OBJECT,

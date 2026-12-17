@@ -15,7 +15,7 @@ import kotlinx.serialization.modules.SerializersModule
 internal abstract class PrimitiveEncoder(
     protected val config: KtoonConfiguration,
     final override val serializersModule: SerializersModule,
-    private val textContext: QuotingContext,
+    private val valueQuotingContext: QuotingContext,
 ) : AbstractEncoder(), ToonNumberSink {
 
     /** Receives a formatted token, ready to write or store. */
@@ -42,7 +42,9 @@ internal abstract class PrimitiveEncoder(
     override fun encodeDouble(value: Double) = writePrimitive(NumberNormalizer.normalize(value))
 
     override fun encodeString(value: String) =
-        writePrimitive(StringQuoting.quoteIfNeeded(value, textContext, config.delimiter.char))
+        writePrimitive(
+            StringQuoting.quoteIfNeeded(value, valueQuotingContext, config.delimiter.char),
+        )
 
     final override fun encodeChar(value: Char) = encodeString(value.toString())
 

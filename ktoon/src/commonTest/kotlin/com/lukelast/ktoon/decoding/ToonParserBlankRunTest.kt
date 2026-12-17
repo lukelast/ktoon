@@ -24,7 +24,8 @@ class ToonParserBlankRunTest {
 
     private fun lineReadsForBlanks(blanks: Int): Int {
         val input = "a: 1" + "\n".repeat(blanks + 1) + "b: 2"
-        val lines = CountingLines(ToonLexer(input, KtoonConfiguration.Default).prepareLines())
+        val lines =
+            CountingLines(ToonLinePreprocessor(input, KtoonConfiguration.Default).prepareLines())
         ToonParser(lines, KtoonConfiguration.Default).readRoot()
         return lines.reads
     }

@@ -97,7 +97,8 @@ fun main() {
 ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 
 - `strictMode = false` allows only the [five recoveries in §14.4](SPEC.md#144-non-strict-recoveries).
-- `sortFields = true` breaks the spec’s field order rule by sorting keys alphabetically.
+- `sortFields = true` breaks the spec’s field order rule by sorting declared fields alphabetically by their
+  unquoted serial names. Map entries and polymorphic wrappers keep their order.
 - `maxNestingDepth` limits encoding and decoding to 128 nested containers by default.
 - JSON conversion preserves numeric literals beyond `Long` precision. The decoder treats numbers
   that overflow `Double` as strings. Tiny floating-point values can round to zero.

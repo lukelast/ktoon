@@ -2,7 +2,7 @@ package com.lukelast.ktoon.decoding
 
 import com.lukelast.ktoon.KtoonConfiguration
 import com.lukelast.ktoon.KtoonDecodingException
-import com.lukelast.ktoon.util.isObjectKind
+import com.lukelast.ktoon.util.isFieldBasedObjectKind
 import com.lukelast.ktoon.util.isUnsignedDescriptor
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -137,11 +137,11 @@ internal class ToonPrimitiveDecoder(
     }
 
     override fun decodeFloat(): Float {
-        return decodeNumber().toFloat()
+        return decodeHostNumber().toFloat()
     }
 
     override fun decodeDouble(): Double {
-        return decodeNumber().toDouble()
+        return decodeHostNumber().toDouble()
     }
 
     override fun decodeChar(): Char {
@@ -183,11 +183,11 @@ internal class ToonPrimitiveDecoder(
         return index ?: throw KtoonDecodingException("Unknown enum value: $enumName")
     }
 
-    private fun decodeNumber(): Number {
+    private fun decodeHostNumber(): Number {
         return when {
             value is ToonValue.Number -> value.hostValue
             value is ToonValue.String && isMapKey ->
-                (if (matchesNumberGrammar(value.value)) parseDecimalDouble(value.value)
+                (if (matchesNumberGrammar(value.value)) parseDecimalDoubleOrNull(value.value)
                 else value.value.toDoubleOrNull())
                     ?: throw KtoonDecodingException("Cannot parse '${value.value}' as number")
             else ->
@@ -287,7 +287,7 @@ internal class ToonObjectDecoder(
         }
 
     private fun <T> decodeCurrentPrimitive(decode: (ToonPrimitiveDecoder) -> T): T {
-        val fieldName = getCurrentFieldName()
+        val fieldName = requireCurrentFieldName()
         val fieldValue =
             value.properties[fieldName] ?: throw KtoonDecodingException.missingField(fieldName)
 
@@ -301,14 +301,14 @@ internal class ToonObjectDecoder(
             return this
         }
 
-        val fieldName = getCurrentFieldName()
+        val fieldName = requireCurrentFieldName()
         val fieldValue =
             value.properties[fieldName] ?: throw KtoonDecodingException.missingField(fieldName)
 
         return createDecoderForStructure(descriptor, fieldValue, serializersModule, config, this)
     }
 
-    private fun getCurrentFieldName(): String {
+    private fun requireCurrentFieldName(): String {
         return currentFieldName ?: throw KtoonDecodingException("No current field name available")
     }
 
@@ -316,7 +316,7 @@ internal class ToonObjectDecoder(
         // If we haven't started decoding fields yet, we are checking the object itself
         if (currentFieldName == null) return true
 
-        val fieldName = getCurrentFieldName()
+        val fieldName = requireCurrentFieldName()
         val fieldValue = value.properties[fieldName]
         return fieldValue != null && fieldValue != ToonValue.Null
     }
@@ -555,7 +555,7 @@ internal class ToonMapDecoder(
 private fun requireShape(descriptor: SerialDescriptor, value: ToonValue): ToonValue {
     val expected =
         when {
-            descriptor.isObjectKind() -> "Object"
+            descriptor.isFieldBasedObjectKind() -> "Object"
             descriptor.kind == StructureKind.MAP -> "Map"
             descriptor.kind == StructureKind.LIST -> "Array"
             else -> return value
@@ -579,7 +579,7 @@ internal fun createDecoderForStructure(
 ): CompositeDecoder {
     val target = requireShape(descriptor, value)
     return when {
-        descriptor.isObjectKind() ->
+        descriptor.isFieldBasedObjectKind() ->
             ToonObjectDecoder(target as ToonValue.Object, serializersModule, config)
         descriptor.kind == StructureKind.LIST ->
             ToonArrayDecoder(target as ToonValue.Array, serializersModule, config)

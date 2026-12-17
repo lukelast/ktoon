@@ -67,16 +67,16 @@ internal fun exactLongOrNull(str: String): Long? {
 
     // Zero stays zero even when the exponent is too large to parse as an Int.
     val digits = intPart + fracPart
-    var lead = 0
-    while (lead < digits.length && digits[lead] == '0') lead++
-    val significant = digits.substring(lead)
+    var leadingZeroCount = 0
+    while (leadingZeroCount < digits.length && digits[leadingZeroCount] == '0') leadingZeroCount++
+    val significant = digits.substring(leadingZeroCount)
     if (significant.isEmpty()) return 0L
 
     var exponent = 0
     if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
         exponent = str.substring(i + 1).toIntOrNull() ?: return null
     }
-    val pointPos = intPart.length + exponent - lead
+    val pointPos = intPart.length + exponent - leadingZeroCount
 
     // Every digit after the point must be zero for the value to be a whole number.
     for (j in maxOf(pointPos, 0) until significant.length) {
@@ -116,16 +116,16 @@ internal fun exactULongOrNull(str: String): ULong? {
     }
 
     val digits = intPart + fracPart
-    var lead = 0
-    while (lead < digits.length && digits[lead] == '0') lead++
-    val significant = digits.substring(lead)
+    var leadingZeroCount = 0
+    while (leadingZeroCount < digits.length && digits[leadingZeroCount] == '0') leadingZeroCount++
+    val significant = digits.substring(leadingZeroCount)
     if (significant.isEmpty()) return 0uL
 
     var exponent = 0
     if (i < str.length && (str[i] == 'e' || str[i] == 'E')) {
         exponent = str.substring(i + 1).toIntOrNull() ?: return null
     }
-    val pointPos = intPart.length + exponent - lead
+    val pointPos = intPart.length + exponent - leadingZeroCount
 
     for (j in maxOf(pointPos, 0) until significant.length) {
         if (significant[j] != '0') return null
@@ -140,4 +140,4 @@ internal fun exactULongOrNull(str: String): ULong? {
 }
 
 /** Convert a decimal after [matchesNumberGrammar] has validated the token. */
-internal expect fun parseDecimalDouble(literal: String): Double?
+internal expect fun parseDecimalDoubleOrNull(literal: String): Double?

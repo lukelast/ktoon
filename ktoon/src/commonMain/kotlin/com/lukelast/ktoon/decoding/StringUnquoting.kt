@@ -14,7 +14,9 @@ private const val MIN_SURROGATE = 0xD800
 private const val MAX_SURROGATE = 0xDFFF
 
 /**
- * Unescapes a quoted token per §7.1, or returns the input unchanged when it is not quoted.
+ * Unescapes a quoted token per §7.1, or returns a valid bare token unchanged.
+ *
+ * Every token, quoted or bare, is first checked for unpaired surrogates, which are an error.
  *
  * A token beginning with `"` MUST end at its closing quote (§7.4, both modes): an unterminated
  * quote or content after the closing quote is an error. Valid escapes are `\\`, `\"`, `\n`, `\r`,

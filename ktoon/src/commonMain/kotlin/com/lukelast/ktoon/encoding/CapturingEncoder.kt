@@ -1,7 +1,7 @@
 package com.lukelast.ktoon.encoding
 
 import com.lukelast.ktoon.KtoonConfiguration
-import com.lukelast.ktoon.util.isObjectKind
+import com.lukelast.ktoon.util.isFieldBasedObjectKind
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
@@ -106,8 +106,8 @@ private class CapturingMapEncoder(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
     private val nestingDepth: Int,
-    private val onComplete: CaptureSink.Fields,
-) : MapPrimitiveEncoder(config, serializersModule, StringQuoting.QuotingContext.CAPTURED_VALUE) {
+    private val sink: CaptureSink.Fields,
+) : AbstractMapEncoder(config, serializersModule, StringQuoting.QuotingContext.CAPTURED_VALUE) {
 
     init {
         config.checkEncoderNesting(nestingDepth)
@@ -123,7 +123,7 @@ private class CapturingMapEncoder(
         captureChild(descriptor, config, nestingDepth + 1) { entries.add(key to it) }
 
     override fun endStructure(descriptor: SerialDescriptor) {
-        onComplete.complete(entries)
+        sink.complete(entries)
     }
 }
 
@@ -139,7 +139,7 @@ private inline fun CompositeEncoder.captureChild(
             CapturingEncoder.forArray(config, serializersModule, descriptor, nestingDepth) {
                 add(CapturedElement.Array(it))
             }
-        descriptor.isObjectKind() || descriptor.kind == StructureKind.MAP ->
+        descriptor.isFieldBasedObjectKind() || descriptor.kind == StructureKind.MAP ->
             CapturingEncoder.forObject(config, serializersModule, descriptor, nestingDepth) {
                 add(CapturedElement.Object(it))
             }

@@ -1,6 +1,9 @@
 package com.lukelast.ktoon
 
-/** Upper bound for [KtoonConfiguration.indentSize]; deeper is almost certainly a mistake. */
+/**
+ * Maximum number of spaces per indentation level, the upper bound for
+ * [KtoonConfiguration.indentSize]; more is almost certainly a mistake.
+ */
 private const val MAX_INDENT_SIZE = 16
 
 /**
@@ -18,7 +21,8 @@ public const val DEFAULT_MAX_NESTING_DEPTH: Int = 128
  * @property strictMode Enable strict validation of TOON format rules (default: true)
  * @property delimiter Delimiter character for array values and tabular format (default: COMMA)
  * @property indentSize Number of spaces per indentation level (default: 2)
- * @property sortFields Enable alphabetical sorting of object fields (default: false)
+ * @property sortFields Enable alphabetical sorting of declared fields by their unquoted serial
+ *   names; map entries and polymorphic wrappers keep their order (default: false)
  * @property encodeDefaults Enable encoding of default property values (default: true)
  * @property maxNestingDepth Maximum number of nested containers a document may contain (default:
  *   [DEFAULT_MAX_NESTING_DEPTH])
@@ -71,7 +75,8 @@ class KtoonConfigurationBuilder {
     var strictMode: Boolean = true
 
     /**
-     * Enable alphabetical sorting of object fields. Default is field order stays as they are
+     * Enable alphabetical sorting of declared fields by their unquoted serial names. Map entries
+     * and polymorphic wrappers keep their order. Default is field order stays as they are
      * originally defined. Note this goes against the TOON specification.
      */
     var sortFields: Boolean = false

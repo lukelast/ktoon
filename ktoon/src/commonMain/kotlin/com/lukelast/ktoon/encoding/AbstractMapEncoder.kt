@@ -10,11 +10,11 @@ import kotlinx.serialization.modules.SerializersModule
 /**
  * Map serializers alternate keys and values. Keep keys raw until the writer knows their position.
  */
-internal abstract class MapPrimitiveEncoder(
+internal abstract class AbstractMapEncoder(
     config: KtoonConfiguration,
     serializersModule: SerializersModule,
-    textContext: QuotingContext,
-) : PrimitiveEncoder(config, serializersModule, textContext) {
+    valueQuotingContext: QuotingContext,
+) : PrimitiveEncoder(config, serializersModule, valueQuotingContext) {
     private val keyNames = MapKeyNames()
     private var isKey = true
     private var currentKey: String? = null

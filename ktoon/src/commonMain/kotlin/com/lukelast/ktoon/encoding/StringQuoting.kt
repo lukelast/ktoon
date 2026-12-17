@@ -118,8 +118,8 @@ internal object StringQuoting {
         }
 
         // Single pass loop
-        var isNumericLike = true
-        var hasInvalidKeyChar = false
+        var couldBeNumericLike = true
+        var hasInvalidBareKeyChar = false
         val checkKey = (context == QuotingContext.OBJECT_KEY)
 
         // Numeric state tracking
@@ -138,24 +138,24 @@ internal object StringQuoting {
             // §11.1: the delimiter matters for every value position, not for keys.
             if (c == delimiter && context != QuotingContext.OBJECT_KEY) return true
 
-            // 2. Check Key Validity (if needed)
-            if (checkKey && !hasInvalidKeyChar) {
+            // 2. Check bare-key eligibility (if needed)
+            if (checkKey && !hasInvalidBareKeyChar) {
                 val bare = if (i == 0) c.isBareKeyStart() else c.isBareKeyPart()
-                if (!bare) hasInvalidKeyChar = true
+                if (!bare) hasInvalidBareKeyChar = true
             }
 
             // 3. Update Numeric State
-            if (isNumericLike) {
+            if (couldBeNumericLike) {
                 if (c.isAsciiDigit()) {
                     seenDigitInPart = true
                 } else if (c == '.') {
                     // §7.2's regex needs a digit before the dot (".5" stays bare) and at least
                     // one after it before any exponent ("1.e5" stays bare)
-                    if (seenDot || seenExp || !seenDigitInPart) isNumericLike = false
+                    if (seenDot || seenExp || !seenDigitInPart) couldBeNumericLike = false
                     seenDot = true
                     seenDigitInPart = false
                 } else if (c == 'e' || c == 'E') {
-                    if (seenExp || !seenDigitInPart) isNumericLike = false
+                    if (seenExp || !seenDigitInPart) couldBeNumericLike = false
                     seenExp = true
                     seenDigitInPart = false // Need digits after E
                 } else if (c == '+' || c == '-') {
@@ -165,21 +165,20 @@ internal object StringQuoting {
                     val afterExponentMarker =
                         !leadingSign && (str[i - 1] == 'e' || str[i - 1] == 'E')
                     if (!leadingSign && !(seenExp && afterExponentMarker)) {
-                        isNumericLike = false
+                        couldBeNumericLike = false
                     }
                 } else {
-                    isNumericLike = false
+                    couldBeNumericLike = false
                 }
             }
         }
 
-        if (checkKey && hasInvalidKeyChar) return true
+        if (checkKey && hasInvalidBareKeyChar) return true
 
-        // Final numeric check
-        // Must end with digit if it's a number?
-        // Spec: "Matches /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i"
-        // This implies it must end with a digit.
-        if (isNumericLike) {
+        // Complete the §7.2 numeric-like test: /^[+-]?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$/i
+        // The loop also accepts incomplete prefixes such as "1." and "1e+", so require a final
+        // ASCII digit. This is wider than the §4 number grammar, which rejects "+1" and "05".
+        if (couldBeNumericLike) {
             if (last.isAsciiDigit()) {
                 return true
             }

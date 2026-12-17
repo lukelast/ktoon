@@ -8,7 +8,10 @@ import com.lukelast.ktoon.util.isAsciiDigit
 internal data class PreparedLine(val content: String, val depth: Int, val lineNumber: Int)
 
 /** Prepares physical lines in the order specified by §12, preserving source line numbers. */
-internal class ToonLexer(private val input: String, private val config: KtoonConfiguration) {
+internal class ToonLinePreprocessor(
+    private val input: String,
+    private val config: KtoonConfiguration,
+) {
     fun prepareLines(): List<PreparedLine> = buildList {
         for ((index, raw) in input.removePrefix("\uFEFF").splitToSequence('\n').withIndex()) {
             val line = raw.removeSuffix("\r").trimEnd(' ')
@@ -17,7 +20,7 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
         }
     }
 
-    private fun prepareLine(line: String, number: Int): PreparedLine {
+    private fun prepareLine(line: String, lineNumber: Int): PreparedLine {
         var spaces = 0
         var tabs = 0
         for (char in line) {
@@ -30,14 +33,14 @@ internal class ToonLexer(private val input: String, private val config: KtoonCon
         if (config.strictMode && (tabs != 0 || spaces % config.indentSize != 0)) {
             throw KtoonParsingException(
                 "Indentation must use multiples of ${config.indentSize} spaces",
-                number,
+                lineNumber,
             )
         }
         // §14.4: tabs each count as a level. Discard any fractional space level.
         return PreparedLine(
             line.substring(spaces + tabs),
             tabs + spaces / config.indentSize,
-            number,
+            lineNumber,
         )
     }
 }
@@ -54,11 +57,11 @@ internal sealed interface LineValue {
         val keyed: Boolean,
         val delimiter: KtoonConfiguration.Delimiter,
         val fields: List<FieldNode>?,
-        val inlineValue: String,
+        val inlineArrayText: String,
     ) : LineValue
 }
 
-internal class ToonLineLexer(private val config: KtoonConfiguration, private val currentLine: Int) {
+internal class ToonLineLexer(private val config: KtoonConfiguration, private val lineNumber: Int) {
     fun classify(content: String): LineValue {
         val colon = findUnquoted(content, ':')
         if (colon == -1) return LineValue.Scalar(content)
@@ -72,7 +75,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
     }
 
     private fun malformed(reason: String): Nothing =
-        throw KtoonParsingException.invalidArrayFormat(reason, currentLine)
+        throw KtoonParsingException.invalidArrayFormat(reason, lineNumber)
 
     /**
      * Parses a header candidate per §6 from the full line [content].
@@ -194,7 +197,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
         if (depth > config.maxNestingDepth) {
             throw KtoonParsingException(
                 "Maximum nesting depth of ${config.maxNestingDepth} exceeded",
-                currentLine,
+                lineNumber,
             )
         }
         if (content.trimSpaces().isEmpty()) return null

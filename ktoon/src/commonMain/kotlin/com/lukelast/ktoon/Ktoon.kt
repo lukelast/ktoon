@@ -1,6 +1,6 @@
 package com.lukelast.ktoon
 
-import com.lukelast.ktoon.decoding.ToonLexer
+import com.lukelast.ktoon.decoding.ToonLinePreprocessor
 import com.lukelast.ktoon.decoding.ToonParser
 import com.lukelast.ktoon.decoding.ToonRootDecoder
 import com.lukelast.ktoon.encoding.ToonRootEncoder
@@ -89,8 +89,8 @@ class Ktoon(
     override fun <T> decodeFromString(deserializer: DeserializationStrategy<T>, string: String): T {
         try {
             // Prepare the input lines
-            val lexer = ToonLexer(string, configuration)
-            val lines = lexer.prepareLines()
+            val preprocessor = ToonLinePreprocessor(string, configuration)
+            val lines = preprocessor.prepareLines()
 
             // Parse lines into structured data
             val parser = ToonParser(lines, configuration)

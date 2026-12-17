@@ -27,18 +27,18 @@ internal object NumberNormalizer {
 
     private fun formatBinary(bits: Long, fractionBits: Int, bias: Int): String {
         val exponentMask = 2 * bias + 1
-        val exponent = (bits ushr fractionBits).toInt() and exponentMask
+        val biasedExponent = (bits ushr fractionBits).toInt() and exponentMask
         val hiddenBit = 1L shl fractionBits
         val fraction = bits and (hiddenBit - 1)
         return when {
-            exponent == exponentMask -> "null"
-            exponent == 0 && fraction == 0L -> "0"
+            biasedExponent == exponentMask -> "null"
+            biasedExponent == 0 && fraction == 0L -> "0"
             else -> {
-                val significand = if (exponent == 0) fraction else fraction + hiddenBit
-                val power = maxOf(1, exponent) - bias - fractionBits
+                val significand = if (biasedExponent == 0) fraction else fraction + hiddenBit
+                val power = maxOf(1, biasedExponent) - bias - fractionBits
                 // At a normal power of two the predecessor is half as far away, except
                 // at the transition from subnormals to normals.
-                val asymmetric = fraction == 0L && exponent > 1
+                val asymmetric = fraction == 0L && biasedExponent > 1
                 val decimal = shortestDecimal(significand, power, asymmetric)
                 val digits = decimal.coefficient.toString()
                 val body = formatDecimal(digits, digits.length.toLong() + decimal.exponent)
@@ -67,9 +67,11 @@ internal object NumberNormalizer {
         }
 
         val digits = intPart + fracPart
-        var lead = 0
-        while (lead < digits.length && digits[lead] == '0') lead++
-        val significant = digits.substring(lead).trimEnd('0')
+        var leadingZeroCount = 0
+        while (
+            leadingZeroCount < digits.length && digits[leadingZeroCount] == '0'
+        ) leadingZeroCount++
+        val significant = digits.substring(leadingZeroCount).trimEnd('0')
         if (significant.isEmpty()) return "0" // §2: -0 normalizes to 0
 
         var exponent = 0L
@@ -78,7 +80,7 @@ internal object NumberNormalizer {
             exponent = literal.substring(i + 1).toIntOrNull()?.toLong() ?: return literal
         }
 
-        val body = formatDecimal(significant, intPart.length + exponent - lead)
+        val body = formatDecimal(significant, intPart.length + exponent - leadingZeroCount)
         return if (negative) "-$body" else body
     }
 
