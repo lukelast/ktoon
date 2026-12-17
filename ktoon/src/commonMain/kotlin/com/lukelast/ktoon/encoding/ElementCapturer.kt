@@ -96,15 +96,11 @@ private constructor(
         when (sink) {
             is CaptureSink.Elements -> sink.complete(values)
             is CaptureSink.Fields -> {
-                // The sortFields option orders an object's declared fields alphabetically. Array
-                // elements and map entries keep their encounter order, so only class/object
-                // captures are sorted.
                 val entries = names.mapIndexed { i, name -> name to values[i] }
-                val sortable =
-                    config.sortFields &&
-                        (descriptor.kind == StructureKind.CLASS ||
-                            descriptor.kind == StructureKind.OBJECT)
-                sink.complete(if (sortable) entries.sortedBy { it.first } else entries)
+                sink.complete(
+                    if (descriptor.shouldSortFields(config)) entries.sortedBy { it.first }
+                    else entries,
+                )
             }
         }
     }

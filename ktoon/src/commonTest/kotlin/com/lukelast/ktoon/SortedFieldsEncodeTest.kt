@@ -2,6 +2,8 @@ package com.lukelast.ktoon
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class SortedFieldsEncodeTest {
@@ -71,6 +73,44 @@ class SortedFieldsEncodeTest {
                 .trimIndent()
 
         assertEquals(expected, encoded.trim())
+    }
+
+    @Test
+    fun `sorts by unquoted serial names after omitting defaults in objects and table rows`() {
+        @Serializable
+        data class Score(
+            val bonus: Int = 0,
+            @SerialName("total points") val amount: Int,
+            @SerialName("name") val player: String,
+        )
+
+        val toon = Ktoon {
+            sortFields = true
+            encodeDefaults = false
+        }
+        val score = Score(amount = 3, player = "Amy")
+        assertEquals("name: Amy\n\"total points\": 3", toon.encodeToString(score))
+        assertEquals("[1]{name,\"total points\"}:\n  Amy,3", toon.encodeToString(listOf(score)))
+    }
+
+    @Test
+    fun `sorted fields keep polymorphic wrappers and count their nesting depth`() {
+        @Serializable data class Drawing(val shape: Shape, val name: String)
+
+        val drawing = Drawing(Shape.Circle(2), "dot")
+        val toon = Ktoon {
+            sortFields = true
+            maxNestingDepth = 3
+        }
+        val expected = "name: dot\nshape:\n  type: circle\n  value:\n    r: 2"
+        assertEquals(expected, toon.encodeToString(drawing))
+        assertEquals(drawing, toon.decodeFromString<Drawing>(expected))
+
+        val shallow = Ktoon {
+            sortFields = true
+            maxNestingDepth = 2
+        }
+        assertFailsWith<KtoonEncodingException> { shallow.encodeToString(drawing) }
     }
 
     @Test

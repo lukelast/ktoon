@@ -1,5 +1,6 @@
 package com.lukelast.ktoon.encoding
 
+import com.lukelast.ktoon.KtoonConfiguration
 import com.lukelast.ktoon.util.isObjectKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
@@ -10,9 +11,9 @@ import kotlinx.serialization.encoding.CompositeEncoder
 private const val MIN_KEYED_ENTRIES = 2
 
 /**
- * Starts a structure at the document root (no [key]) or at a field in an object or map. Arrays and
- * potential keyed tables need their values before we can write a header. For other objects we can
- * write the key immediately and stream the fields one indentation level deeper.
+ * Starts a structure at the document root (no [key]) or at a field in an object or map. Capture
+ * values when we need to choose a table layout or sort fields. Otherwise stream the fields
+ * directly.
  */
 internal fun CompositeEncoder.beginToonStructure(
     descriptor: SerialDescriptor,
@@ -33,7 +34,7 @@ internal fun CompositeEncoder.beginToonStructure(
                 ElementWriter(writer).writeArray(key, elements, indentLevel, position)
             }
         !isMap && !descriptor.isObjectKind() -> this
-        descriptor.couldBeKeyed() ->
+        descriptor.shouldSortFields(config) || descriptor.couldBeKeyed() ->
             ElementCapturer.forObject(config, serializersModule, descriptor, depth) { entries ->
                 val output = ElementWriter(writer)
                 if (key == null) output.writeRootObject(entries)
@@ -58,6 +59,12 @@ internal fun CompositeEncoder.beginToonStructure(
         }
     }
 }
+
+/** Only declared fields are sortable. Map entries and polymorphic wrappers keep their order. */
+internal fun SerialDescriptor.shouldSortFields(config: KtoonConfiguration): Boolean =
+    config.sortFields &&
+        (kind == StructureKind.CLASS || kind == StructureKind.OBJECT) &&
+        elementsCount > 1
 
 /**
  * Only rule out objects that cannot form a keyed table. A non-object field might be omitted during

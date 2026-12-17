@@ -6,16 +6,16 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.CompositeEncoder
 import kotlinx.serialization.modules.SerializersModule
 
-/** Encoder for TOON objects (structures with named fields). */
+/** Streams object fields in serialization order. */
 internal class ToonObjectEncoder(
-    private val rawWriter: ToonWriter,
+    private val writer: ToonWriter,
     serializersModule: SerializersModule,
     private val indentLevel: Int,
     private val depth: Int,
     private val isRoot: Boolean,
 ) :
     PrimitiveEncoder(
-        rawWriter.config,
+        writer.config,
         serializersModule,
         QuotingContext.OBJECT_VALUE,
     ) {
@@ -34,27 +34,13 @@ internal class ToonObjectEncoder(
      */
     private var wroteAnyField = false
 
-    // Sorting support: buffer fields when sortFields is enabled
-    private val bufferedFields: MutableList<Pair<String, String>>? =
-        if (config.sortFields) mutableListOf() else null
-    private var fieldWriter: ToonWriter? = null
-
-    private val writer: ToonWriter
-        get() = fieldWriter ?: rawWriter
-
     @OptIn(ExperimentalSerializationApi::class)
     override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) =
         config.encodeDefaults
 
     override fun encodeElement(descriptor: SerialDescriptor, index: Int): Boolean {
-        if (bufferedFields != null) {
-            // The preceding field is complete, regardless of how its value was encoded.
-            finishField()
-            fieldWriter = ToonWriter(config)
-        } else {
-            if (!isRoot || wroteAnyField) rawWriter.writeNewline()
-            wroteAnyField = true
-        }
+        if (!isRoot || wroteAnyField) writer.writeNewline()
+        wroteAnyField = true
         currentKey = descriptor.getElementName(index)
         writer.writeIndent(indentLevel)
         return true
@@ -71,24 +57,5 @@ internal class ToonObjectEncoder(
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         val key = currentKey ?: error("Current key is null for structure start")
         return beginToonStructure(descriptor, writer, depth + 1, key, indentLevel)
-    }
-
-    override fun endStructure(descriptor: SerialDescriptor) {
-        // Write sorted fields to actual writer
-        if (bufferedFields != null) {
-            finishField()
-            val sorted = bufferedFields.sortedBy { it.first }
-            sorted.forEachIndexed { index, (_, output) ->
-                if (!isRoot || index > 0) rawWriter.writeNewline()
-                rawWriter.write(output)
-            }
-        }
-    }
-
-    private fun finishField() {
-        val fw = fieldWriter ?: return
-        val key = currentKey ?: return
-        bufferedFields?.add(key to fw.toString())
-        fieldWriter = null
     }
 }
