@@ -6,11 +6,19 @@ import kotlinx.serialization.modules.SerializersModule
 
 /** Root encoder for TOON format. */
 internal class ToonRootEncoder(
-    private val writer: ToonWriter,
+    writer: ToonWriter,
     serializersModule: SerializersModule,
-) : PrimitiveEncoder(writer.config, serializersModule, StringQuoting.QuotingContext.ROOT_VALUE) {
-    override fun writePrimitive(value: String) = writer.write(value)
+) : DirectToonEncoder(writer, serializersModule) {
+    override val valueQuotingContext
+        get() = StringQuoting.QuotingContext.ROOT_VALUE
+
+    override fun prepareDirectValue(): Boolean = true
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder =
         beginToonStructure(descriptor, writer, nestingDepth = 1)
+
+    override fun beginCollection(
+        descriptor: SerialDescriptor,
+        collectionSize: Int,
+    ): CompositeEncoder = beginToonCollection(descriptor, collectionSize, writer, nestingDepth = 1)
 }

@@ -2,6 +2,7 @@ package com.lukelast.ktoon.fixtures
 
 import com.lukelast.ktoon.Ktoon
 import com.lukelast.ktoon.KtoonException
+import com.lukelast.ktoon.encoding.assertJsonEncodingParity
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.fail
@@ -35,6 +36,7 @@ class FixtureSweepTest {
                     } else {
                         val actual = ktoon.encodeJsonToToon(case.input)
                         assertEquals(case.expected.asString(), actual, failureContext(case))
+                        assertJsonEncodingParity(case.input, ktoon.configuration)
                     }
                 }
             }

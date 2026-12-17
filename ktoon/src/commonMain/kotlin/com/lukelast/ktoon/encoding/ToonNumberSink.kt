@@ -1,7 +1,7 @@
 package com.lukelast.ktoon.encoding
 
 /**
- * Accepts a numeric token that has already been validated against the §4 number grammar.
+ * Accepts a numeric token that has already been validated (§4) and normalized (§2).
  *
  * Custom serializers holding a number as text — `JsonPrimitive`, for instance — would otherwise
  * have to convert it to a host `Long` or `Double` first, which rounds large integers and turns a

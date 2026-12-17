@@ -4,7 +4,7 @@ import com.lukelast.ktoon.KtoonDecodingException
 import com.lukelast.ktoon.KtoonEncodingException
 import com.lukelast.ktoon.decoding.ToonValue
 import com.lukelast.ktoon.decoding.ToonValueSource
-import com.lukelast.ktoon.decoding.matchesNumberGrammar
+import com.lukelast.ktoon.encoding.DecimalLiteral
 import com.lukelast.ktoon.encoding.ToonNumberSink
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -38,6 +38,7 @@ import kotlinx.serialization.json.longOrNull
  */
 object KtoonJsonElementSerializer : KSerializer<JsonElement> {
     override val descriptor: SerialDescriptor = buildClassSerialDescriptor("JsonElement")
+    private val arraySerializer = ListSerializer(this)
 
     @OptIn(ExperimentalSerializationApi::class)
     @Suppress("ReturnCount")
@@ -58,9 +59,12 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
                     // Double first would round a large integer and turn an out-of-range literal
                     // into null, so a TOON encoder is handed the digits instead.
                     val content = value.content
-                    if (encoder is ToonNumberSink && matchesNumberGrammar(content)) {
-                        encoder.encodeNumberLiteral(content)
-                        return
+                    if (encoder is ToonNumberSink) {
+                        val number = DecimalLiteral.normalizeOrNull(content)
+                        if (number != null) {
+                            encoder.encodeNumberLiteral(number)
+                            return
+                        }
                     }
 
                     val long = value.longOrNull
@@ -80,7 +84,7 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
                 }
             }
             is JsonArray -> {
-                ListSerializer(this).serialize(encoder, value)
+                arraySerializer.serialize(encoder, value)
             }
             is JsonObject -> {
                 val objectDescriptor =
@@ -126,22 +130,30 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
  * are counted; all syntax validation is left to the parser.
  */
 internal fun checkJsonNestingDepth(json: String, maxDepth: Int) {
+    val len = json.length
     var depth = 0
-    var inString = false
-    var escaped = false
-    for (c in json) {
-        when {
-            escaped -> escaped = false
-            inString && c == '\\' -> escaped = true
-            c == '"' -> inString = !inString
-            inString -> {}
-            c == '[' || c == '{' -> {
+    var i = 0
+    while (i < len) {
+        when (json[i]) {
+            '"' -> {
+                i++
+                while (i < len) {
+                    val sc = json[i]
+                    if (sc == '"') break
+                    if (sc == '\\') i++
+                    i++
+                }
+            }
+            '[',
+            '{' -> {
                 depth++
                 if (depth > maxDepth) {
                     throw KtoonEncodingException("Maximum nesting depth of $maxDepth exceeded")
                 }
             }
-            c == ']' || c == '}' -> depth--
+            ']',
+            '}' -> depth--
         }
+        i++
     }
 }

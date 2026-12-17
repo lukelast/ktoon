@@ -13,7 +13,7 @@ import com.lukelast.ktoon.KtoonEncodingException
  */
 internal class MapKeyNames {
 
-    private val used = mutableSetOf<String>()
+    private val used = HashSet<String>()
 
     /** Registers [name] as this map's next property name, or fails if it is already taken. */
     fun claim(name: String): String {
@@ -25,28 +25,28 @@ internal class MapKeyNames {
         return name
     }
 
-    fun format(value: Double): String =
-        when {
-            value.isNaN() -> NAN_KEY
-            value == Double.POSITIVE_INFINITY -> INFINITY_KEY
-            value == Double.NEGATIVE_INFINITY -> NEGATIVE_INFINITY_KEY
-            value == 0.0 && value.toRawBits() != 0L -> NEGATIVE_ZERO_KEY
-            else -> NumberNormalizer.normalize(value)
-        }
+    companion object {
+        private const val NAN_KEY = "NaN"
+        private const val INFINITY_KEY = "Infinity"
+        private const val NEGATIVE_INFINITY_KEY = "-Infinity"
+        private const val NEGATIVE_ZERO_KEY = "-0.0"
 
-    fun format(value: Float): String =
-        when {
-            value.isNaN() -> NAN_KEY
-            value == Float.POSITIVE_INFINITY -> INFINITY_KEY
-            value == Float.NEGATIVE_INFINITY -> NEGATIVE_INFINITY_KEY
-            value == 0.0f && value.toRawBits() != 0 -> NEGATIVE_ZERO_KEY
-            else -> NumberNormalizer.normalize(value)
-        }
+        fun format(value: Double): String =
+            when {
+                value.isNaN() -> NAN_KEY
+                value == Double.POSITIVE_INFINITY -> INFINITY_KEY
+                value == Double.NEGATIVE_INFINITY -> NEGATIVE_INFINITY_KEY
+                value == 0.0 && value.toRawBits() != 0L -> NEGATIVE_ZERO_KEY
+                else -> NumberNormalizer.normalize(value)
+            }
 
-    private companion object {
-        const val NAN_KEY = "NaN"
-        const val INFINITY_KEY = "Infinity"
-        const val NEGATIVE_INFINITY_KEY = "-Infinity"
-        const val NEGATIVE_ZERO_KEY = "-0.0"
+        fun format(value: Float): String =
+            when {
+                value.isNaN() -> NAN_KEY
+                value == Float.POSITIVE_INFINITY -> INFINITY_KEY
+                value == Float.NEGATIVE_INFINITY -> NEGATIVE_INFINITY_KEY
+                value == 0.0f && value.toRawBits() != 0 -> NEGATIVE_ZERO_KEY
+                else -> NumberNormalizer.normalize(value)
+            }
     }
 }

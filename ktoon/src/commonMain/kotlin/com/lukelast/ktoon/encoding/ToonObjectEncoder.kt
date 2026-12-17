@@ -8,17 +8,16 @@ import kotlinx.serialization.modules.SerializersModule
 
 /** Streams object fields in serialization order. */
 internal class ToonObjectEncoder(
-    private val writer: ToonWriter,
+    writer: ToonWriter,
     serializersModule: SerializersModule,
     private val indentLevel: Int,
     private val nestingDepth: Int,
     private val isRoot: Boolean,
-) :
-    PrimitiveEncoder(
-        writer.config,
-        serializersModule,
-        QuotingContext.OBJECT_VALUE,
-    ) {
+    private val firstFieldInline: Boolean = false,
+) : DirectToonEncoder(writer, serializersModule) {
+
+    override val valueQuotingContext
+        get() = QuotingContext.OBJECT_VALUE
 
     init {
         config.checkEncoderNesting(nestingDepth)
@@ -34,25 +33,50 @@ internal class ToonObjectEncoder(
      */
     private var wroteAnyField = false
 
+    fun reset(): ToonObjectEncoder {
+        currentKey = null
+        wroteAnyField = false
+        return this
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) =
         config.encodeDefaults
 
     override fun encodeElement(descriptor: SerialDescriptor, index: Int): Boolean {
-        if (!isRoot || wroteAnyField) writer.writeNewline()
+        if (wroteAnyField || (!isRoot && !firstFieldInline)) {
+            writer.writeNewlineAndIndent(indentLevel)
+        } else if (!firstFieldInline) {
+            writer.writeIndent(indentLevel)
+        }
         wroteAnyField = true
         currentKey = descriptor.getElementName(index)
-        writer.writeIndent(indentLevel)
         return true
     }
 
-    override fun writePrimitive(value: String) {
-        val key = currentKey ?: return
-        writer.writeKeyValue(key, value)
+    override fun prepareDirectValue(): Boolean {
+        val key = currentKey ?: return false
+        writer.writeKeyColonSpace(key)
+        return true
     }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         val key = currentKey ?: error("Current key is null for structure start")
         return beginToonStructure(descriptor, writer, nestingDepth + 1, key, indentLevel)
+    }
+
+    override fun beginCollection(
+        descriptor: SerialDescriptor,
+        collectionSize: Int,
+    ): CompositeEncoder {
+        val key = currentKey ?: error("Current key is null for collection start")
+        return beginToonCollection(
+            descriptor,
+            collectionSize,
+            writer,
+            nestingDepth + 1,
+            key,
+            indentLevel,
+        )
     }
 }

@@ -1,160 +1,274 @@
 package com.lukelast.ktoon.encoding
 
-/** A positive number represented as coefficient × 10^exponent. */
-internal data class ShortestDecimal(val coefficient: Long, val exponent: Int)
-
 /**
- * Find the shortest decimal that rounds to significand × 2^power (§2). Its interval runs between
- * the midpoints to the preceding and following binary values. A midpoint belongs to this value only
- * when its significand is even.
+ * Shortest-decimal IEEE-754 binary64/binary32 conversion using Raffaello Giulietti's Schubfach
+ * algorithm (the same mathematical foundation used in OpenJDK 19+'s `DoubleToDecimal` /
+ * `FloatToDecimal`).
  *
- * Work in quarter units so even the narrower lower margin at a power of two is integral. All three
- * numbers use the same decimal scale. A negative power is exact because 2^-n = 5^n × 10^-n.
+ * Computes the shortest decimal `(digits, exponent)` that rounds back to `significand * 2^power`
+ * under IEEE-754 round-half-to-even without any per-call heap allocations.
  */
-internal fun shortestDecimal(significand: Long, power: Int, asymmetric: Boolean): ShortestDecimal {
-    val center = significand shl 2
-    val scale = BinaryScale(power - 2)
-    val even = significand and 1L == 0L
+@Suppress("MagicNumber", "TooManyFunctions")
+internal object ShortestDecimal {
 
-    scale.expand(center)
-    // Binary64 needs at most 17 digits. Keep one more for rounding and remember
-    // whether the discarded tail was nonzero. Binary32 needs at most 9.
-    val drop = maxOf(0, scale.digitCount() - RETAINED_DIGITS)
-    val value = scale.prefix(drop)
-    val tail = scale.hasRemainder
+    // Range of e = -k across all finite binary64 (and binary32) values:
+    // Double.MAX_VALUE has q = 971 -> k = 292 -> e = -292.
+    // Double.MIN_VALUE has q = -1074 -> k = -324 -> e = +324.
+    private const val E_MIN = -292
+    private const val E_MAX = 324
+    private const val TABLE_SIZE = E_MAX - E_MIN + 1
 
-    scale.expand(center - if (asymmetric) 1 else 2)
-    var lower = scale.prefix(drop)
-    if (!even || scale.hasRemainder) lower++
+    // Fixed-point log approximations. Int products limit the inputs to about [-1700, 1700] and
+    // [-1233, 1233], which covers every finite binary64 exponent.
+    private const val LOG10_2_NUM = 1_262_611
+    private const val LOG10_2_SHIFT = 22
+    private const val LOG10_THREE_QUARTERS_OFFSET = 524_031
+    private const val LOG2_10_NUM = 1_741_647
+    private const val LOG2_10_SHIFT = 19
 
-    scale.expand(center + 2)
-    var upper = scale.prefix(drop)
-    if (!even && !scale.hasRemainder) upper--
+    private const val LIMB_BITS = 32
+    private const val LIMB_MASK = 0xFFFF_FFFFL
+    private const val MAX_FIVE_LIMBS = 26 // 5^324 needs 753 bits (< 24 * 32)
+    private const val BIT_126 = 126
+    private const val TOP_BITS = 63
+    private const val LOW_BITS = 64
 
-    return roundInInterval(value, tail, lower, upper, minOf(0, power - 2) + drop)
-}
+    // 127-bit upper-bound multipliers g = floor(10^e * 2^(126 - floor(e * log2(10)))) + 1.
+    // G1 holds bits [126..64] (always in [2^62, 2^63 - 1], positive signed Long).
+    // G0 holds bits [63..0] (unsigned 64-bit).
+    private val G1: LongArray
+    private val G0: LongArray
 
-private const val RETAINED_DIGITS = 18
-private const val RADIX = 10
-private const val HALF = RADIX / 2
-
-/** Remove a digit as long as the interval still contains a multiple of ten. */
-private fun roundInInterval(
-    value: Long,
-    tail: Boolean,
-    lower: Long,
-    upper: Long,
-    exponent: Int,
-): ShortestDecimal {
-    var lo = lower
-    var hi = upper
-    var digits = value
-    var decimalExponent = exponent
-    var lastDiscardedDigit = 0
-    var sticky = tail
-    while ((lo + RADIX - 1) / RADIX <= hi / RADIX) {
-        lo = (lo + RADIX - 1) / RADIX
-        hi /= RADIX
-        sticky = sticky || lastDiscardedDigit != 0
-        lastDiscardedDigit = (digits % RADIX).toInt()
-        digits /= RADIX
-        decimalExponent++
-    }
-    // Round only once. At an asymmetric boundary the nearest decimal may lie outside.
-    val roundUpOnFive = sticky || digits and 1L != 0L
-    if (lastDiscardedDigit > HALF || (lastDiscardedDigit == HALF && roundUpOnFive)) digits++
-    return ShortestDecimal(digits.coerceIn(lo, hi), decimalExponent)
-}
-
-private const val WORD_BASE = 1_000_000_000
-private const val WORD_DIGITS = 9
-private const val TWO_STEP = 29 // 2^29 fits in one word
-private const val FIVE_STEP = 12 // 5^12 fits in one word
-private val powersOfFive =
-    IntArray(FIVE_STEP + 1).apply {
-        this[0] = 1
-        for (i in 1..lastIndex) this[i] = this[i - 1] * 5
+    init {
+        val g1 = LongArray(TABLE_SIZE)
+        val g0 = LongArray(TABLE_SIZE)
+        populateTable(g1, g0)
+        G1 = g1
+        G0 = g0
     }
 
-// The extreme binary64 midpoint exponents are -1076 and 969. Cache only every
-// full step (about 18 KiB in total), then apply the remaining factor once per value.
-private const val MAX_FIVES = 1076
-private const val MAX_TWOS = 969
-private val fiveBlocks by lazy { blocks(powersOfFive[FIVE_STEP], MAX_FIVES / FIVE_STEP) }
-private val twoBlocks by lazy { blocks(1 shl TWO_STEP, MAX_TWOS / TWO_STEP) }
+    /**
+     * Computes the shortest decimal for `c * 2^q` and passes `(digits, exponent)` directly to
+     * [emit] with zero allocations.
+     */
+    inline fun convert(
+        c: Long,
+        q: Int,
+        isRegular: Boolean,
+        emit: (digits: Long, exponent: Int) -> Unit,
+    ) {
+        val out = (c and 1L).toInt()
+        val cb = c shl 2
+        val cbr = cb + 2L
+        val cbl: Long
+        val k: Int
+        if (isRegular) {
+            cbl = cb - 2L
+            k = floorLog10Pow2(q)
+        } else {
+            cbl = cb - 1L
+            k = floorLog10ThreeQuartersPow2(q)
+        }
+        val e = -k
+        val h = q + floorLog2Pow10(e) + 2
+        val idx = e - E_MIN
+        val g1 = G1[idx]
+        val g0 = G0[idx]
 
-private fun blocks(multiplier: Int, count: Int): List<IntArray> = buildList {
-    add(intArrayOf(1))
-    repeat(count) { add(timesWord(last(), multiplier)) }
-}
+        val vb = rop(g1, g0, cb shl h)
+        val vbl = rop(g1, g0, cbl shl h)
+        val vbr = rop(g1, g0, cbr shl h)
+        val lower = vbl + out
+        val upper = vbr - out
 
-private fun timesWord(input: IntArray, multiplier: Int): IntArray {
-    val result = IntArray(input.size + 1)
-    var carry = 0L
-    for (i in input.indices) {
-        val product = input[i].toLong() * multiplier + carry
-        carry = product / WORD_BASE
-        result[i] = (product - carry * WORD_BASE).toInt()
+        val s = vb ushr 2
+        if (s >= 10L) {
+            val sp10 = s / 10L
+            val s10 = sp10 * 10L
+            val upin = lower <= (s10 shl 2)
+            val wpin = ((s10 + 10L) shl 2) <= upper
+            if (upin != wpin) {
+                emitStripped(if (upin) sp10 else sp10 + 1L, k + 1, emit)
+                return
+            }
+        }
+        val t = s + 1L
+        val uin = lower <= (s shl 2)
+        val win = (t shl 2) <= upper
+        val chosen =
+            if (uin != win) {
+                if (uin) s else t
+            } else {
+                val cmp = vb - ((s + t) shl 1)
+                if (cmp < 0L || (cmp == 0L && (s and 1L) == 0L)) s else t
+            }
+        emitStripped(chosen, k, emit)
     }
-    result[input.size] = carry.toInt()
-    return if (carry == 0L) result.copyOf(input.size) else result
-}
 
-private fun scaleFactor(power: Int): IntArray {
-    val step = if (power < 0) FIVE_STEP else TWO_STEP
-    val count = kotlin.math.abs(power)
-    val block = (if (power < 0) fiveBlocks else twoBlocks)[count / step]
-    val rest = count % step
-    if (rest == 0) return block
-    return timesWord(block, if (power < 0) powersOfFive[rest] else 1 shl rest)
-}
+    private inline fun emitStripped(
+        initialDigits: Long,
+        initialExp: Int,
+        emit: (digits: Long, exponent: Int) -> Unit,
+    ) {
+        var digits = initialDigits
+        var exp = initialExp
+        while (digits >= 10L && digits % 10L == 0L) {
+            digits /= 10L
+            exp++
+        }
+        emit(digits, exp)
+    }
 
-/**
- * Reuse the same buffer for the three exact products. The binary significand with its two extra
- * bits fits in two base 10^9 words. Each product plus carry therefore fits in a signed Long, even
- * when both words contribute.
- */
-private class BinaryScale(power: Int) {
-    private val scale = scaleFactor(power)
-    private val words = IntArray(scale.size + 2)
-    private var size = 0
-    var hasRemainder: Boolean = false
-        private set
+    private fun floorLog10Pow2(e: Int): Int = (e * LOG10_2_NUM) shr LOG10_2_SHIFT
 
-    fun expand(factor: Long) {
-        val high = factor / WORD_BASE
-        val low = factor - high * WORD_BASE
+    private fun floorLog10ThreeQuartersPow2(e: Int): Int =
+        (e * LOG10_2_NUM - LOG10_THREE_QUARTERS_OFFSET) shr LOG10_2_SHIFT
+
+    private fun floorLog2Pow10(e: Int): Int = (e * LOG2_10_NUM) shr LOG2_10_SHIFT
+
+    /** Computes `roundToOdd(cp * g / 2^128)` where `cp >= 0` and `g = g1 * 2^64 + g0`. */
+    private fun rop(g1: Long, g0: Long, cp: Long): Long {
+        val loHigh = multiplyHighUnsignedLeft(g0, cp)
+        val midLow = g1 * cp
+        val midHigh = multiplyHighNonNegative(g1, cp)
+        val sumLow = midLow + loHigh
+        val carry = if (sumLow.toULong() < loHigh.toULong()) 1L else 0L
+        val quotient = midHigh + carry
+        return quotient or if (sumLow == 0L) 0L else 1L
+    }
+
+    private fun populateTable(g1: LongArray, g0: LongArray) {
+        // e = 0: 10^0 * 2^126 + 1 = 2^126 + 1
+        val zeroIdx = -E_MIN
+        g1[zeroIdx] = 1L shl 62
+        g0[zeroIdx] = 1L
+
+        val pow5 = IntArray(MAX_FIVE_LIMBS)
+        pow5[0] = 1
+        var limbCount = 1
+        val rem = IntArray(MAX_FIVE_LIMBS + 1)
+
+        for (n in 1..E_MAX) {
+            limbCount = multiplyBy5(pow5, limbCount)
+            val dBits = bitLength(pow5, limbCount)
+
+            // Positive e = n: g = floor(5^n * 2^(127 - dBits)) + 1
+            val posHi = extractTopBits(pow5, limbCount, dBits - 1, TOP_BITS)
+            val posLo = extractTopBits(pow5, limbCount, dBits - 1 - TOP_BITS, LOW_BITS)
+            val posLoInc = posLo + 1L
+            val posHiInc = if (posLoInc == 0L) posHi + 1L else posHi
+            g1[zeroIdx + n] = posHiInc
+            g0[zeroIdx + n] = posLoInc
+
+            // Negative e = -n (for n <= -E_MIN): g = floor(2^(dBits + 126) / 5^n) + 1
+            if (n <= -E_MIN) {
+                computeReciprocal(pow5, limbCount, dBits, rem, g1, g0, zeroIdx - n)
+            }
+        }
+    }
+
+    private fun multiplyBy5(limbs: IntArray, count: Int): Int {
         var carry = 0L
-        var previous = 0
-        for (i in scale.indices) {
-            val product = low * scale[i] + high * previous + carry
-            carry = product / WORD_BASE
-            words[i] = (product - carry * WORD_BASE).toInt()
-            previous = scale[i]
+        for (i in 0 until count) {
+            val prod = (limbs[i].toLong() and LIMB_MASK) * 5L + carry
+            limbs[i] = prod.toInt()
+            carry = prod ushr LIMB_BITS
         }
-        size = scale.size
-        val head = high * previous + carry
-        if (head != 0L) {
-            words[size++] = (head % WORD_BASE).toInt()
-            if (head >= WORD_BASE) words[size++] = (head / WORD_BASE).toInt()
+        return if (carry != 0L) {
+            limbs[count] = carry.toInt()
+            count + 1
+        } else {
+            count
         }
     }
 
-    fun digitCount(): Int = (size - 1) * WORD_DIGITS + words[size - 1].toString().length
+    private fun bitLength(limbs: IntArray, count: Int): Int {
+        val top = limbs[count - 1]
+        return (count - 1) * LIMB_BITS + (LIMB_BITS - top.countLeadingZeroBits())
+    }
 
-    /** Divide by 10^drop, tracking exactness so that open interval ends and ties are preserved. */
-    fun prefix(drop: Int): Long {
-        val skip = drop / WORD_DIGITS
-        var divisor = 1
-        repeat(drop % WORD_DIGITS) { divisor *= RADIX }
-        var remainder = 0L
+    /** Extracts [width] bits starting at [highBit] downward (zero-padded below bit 0). */
+    private fun extractTopBits(limbs: IntArray, count: Int, highBit: Int, width: Int): Long {
         var result = 0L
-        for (i in size - 1 downTo skip) {
-            val part = remainder * WORD_BASE + words[i]
-            result = result * WORD_BASE + part / divisor
-            remainder = part % divisor
+        for (offset in 0 until width) {
+            val bitPos = highBit - offset
+            result = result shl 1
+            if (bitPos >= 0) {
+                val limbIdx = bitPos ushr 5
+                if (limbIdx < count && ((limbs[limbIdx] ushr (bitPos and 31)) and 1) != 0) {
+                    result = result or 1L
+                }
+            }
         }
-        hasRemainder = remainder != 0L || (0 until skip).any { words[it] != 0 }
         return result
+    }
+
+    /** Computes `floor(2^(dBits + 126) / D) + 1` via exact 127-bit binary long division. */
+    @Suppress("LongParameterList")
+    private fun computeReciprocal(
+        divisor: IntArray,
+        divCount: Int,
+        dBits: Int,
+        rem: IntArray,
+        g1: LongArray,
+        g0: LongArray,
+        destIdx: Int,
+    ) {
+        // Initialize rem = 2^dBits - divisor (corresponds to quotient bit 126 = 1).
+        val remCount = (dBits / LIMB_BITS) + 1
+        for (i in 0..remCount) rem[i] = 0
+        rem[dBits ushr 5] = 1 shl (dBits and 31)
+        subtractInPlace(rem, remCount + 1, divisor, divCount)
+
+        var q1 = 1L shl 62
+        var q0 = 0L
+        for (bit in (BIT_126 - 1) downTo 0) {
+            shiftLeft1(rem, remCount + 1)
+            if (compareUnsigned(rem, remCount + 1, divisor, divCount) >= 0) {
+                subtractInPlace(rem, remCount + 1, divisor, divCount)
+                if (bit >= LOW_BITS) {
+                    q1 = q1 or (1L shl (bit - LOW_BITS))
+                } else {
+                    q0 = q0 or (1L shl bit)
+                }
+            }
+        }
+        val q0Inc = q0 + 1L
+        val q1Inc = if (q0Inc == 0L) q1 + 1L else q1
+        g1[destIdx] = q1Inc
+        g0[destIdx] = q0Inc
+    }
+
+    private fun shiftLeft1(limbs: IntArray, count: Int) {
+        var carry = 0
+        for (i in 0 until count) {
+            val v = limbs[i]
+            limbs[i] = (v shl 1) or carry
+            carry = v ushr (LIMB_BITS - 1)
+        }
+    }
+
+    private fun compareUnsigned(a: IntArray, aCount: Int, b: IntArray, bCount: Int): Int {
+        var result = 0
+        val max = maxOf(aCount, bCount)
+        var i = max - 1
+        while (i >= 0 && result == 0) {
+            val av = if (i < aCount) a[i].toLong() and LIMB_MASK else 0L
+            val bv = if (i < bCount) b[i].toLong() and LIMB_MASK else 0L
+            result = av.compareTo(bv)
+            i--
+        }
+        return result
+    }
+
+    private fun subtractInPlace(a: IntArray, aCount: Int, b: IntArray, bCount: Int) {
+        var borrow = 0L
+        for (i in 0 until aCount) {
+            val av = a[i].toLong() and LIMB_MASK
+            val bv = (if (i < bCount) b[i].toLong() and LIMB_MASK else 0L) + borrow
+            val diff = av - bv
+            a[i] = diff.toInt()
+            borrow = if (av < bv) 1L else 0L
+        }
     }
 }

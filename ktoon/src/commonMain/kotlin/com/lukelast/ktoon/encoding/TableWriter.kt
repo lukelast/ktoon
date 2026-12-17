@@ -5,15 +5,15 @@ package com.lukelast.ktoon.encoding
  */
 internal fun ToonWriter.writeTabularArray(
     key: String?,
-    elements: List<CapturedElement>,
-    columns: TableSchema,
+    elements: List<Any>,
+    plan: TablePlan,
     indentLevel: Int,
 ) {
-    writeArrayHeader(key, elements.size, columns)
-    elements.forEach { element ->
-        writeNewline()
-        writeIndent(indentLevel + 1)
-        writeRowCells((element as CapturedElement.Object).entries, columns)
+    writeArrayHeader(key, elements.size, plan.columns)
+    val scratch = if (plan.allAligned) null else arrayOfNulls<Any>(plan.columns.size)
+    for (i in elements.indices) {
+        writeNewlineAndIndent(indentLevel + 1)
+        writeRowCells(elements[i] as CapturedElement.Object, plan, scratch)
     }
 }
 
@@ -23,34 +23,59 @@ internal fun ToonWriter.writeTabularArray(
  */
 internal fun ToonWriter.writeKeyedTable(
     key: String?,
-    entries: List<Pair<String, CapturedElement>>,
-    columns: TableSchema,
+    obj: CapturedElement.Object,
+    plan: TablePlan,
     indentLevel: Int,
 ) {
-    writeKeyedHeader(key, entries.size, columns)
-    entries.forEach { (entryKey, value) ->
-        writeNewline()
-        writeIndent(indentLevel + 1)
-        writeKeyWithColon(entryKey)
-        writeSpace()
-        writeRowCells((value as CapturedElement.Object).entries, columns)
+    writeKeyedHeader(key, obj.size, plan.columns)
+    val scratch = if (plan.allAligned) null else arrayOfNulls<Any>(plan.columns.size)
+    val names = obj.names
+    val values = obj.values
+    for (i in names.indices) {
+        writeNewlineAndIndent(indentLevel + 1)
+        writeKeyColonSpace(names[i])
+        writeRowCells(values[i] as CapturedElement.Object, plan, scratch)
     }
 }
 
 /** Every column contributes at least one cell, including nested groups (§9.3). */
 private fun ToonWriter.writeRowCells(
-    entries: List<Pair<String, CapturedElement>>,
-    columns: TableSchema,
+    row: CapturedElement.Object,
+    plan: TablePlan,
+    scratch: Array<Any?>?,
 ) {
-    // Index once per object so reordered rows stay linear in the number of fields.
-    val byName = entries.toMap()
-    columns.forEachIndexed { index, column ->
-        if (index > 0) writeDelimiter()
-        val value = byName.getValue(column.name)
-        if (column.children == null) {
-            write((value as CapturedElement.Primitive).token)
-        } else {
-            writeRowCells((value as CapturedElement.Object).entries, column.children)
+    val columns = plan.columns
+    val rowValues = row.values
+    if (plan.allAligned || isRowAligned(row.names, columns)) {
+        for (index in columns.indices) {
+            if (index > 0) writeDelimiter()
+            writeCell(rowValues[index], plan.childPlans?.get(index))
         }
+        return
+    }
+    val rowNames = row.names
+    val indexMap = checkNotNull(plan.nameToIndex)
+    val ordered = scratch ?: arrayOfNulls(columns.size)
+    for (i in rowNames.indices) {
+        ordered[indexMap.getValue(rowNames[i])] = rowValues[i]
+    }
+    for (index in columns.indices) {
+        if (index > 0) writeDelimiter()
+        writeCell(checkNotNull(ordered[index]), plan.childPlans?.get(index))
+    }
+}
+
+private fun isRowAligned(names: List<String>, columns: TableSchema): Boolean {
+    for (index in columns.indices) {
+        if (names[index] != columns[index].name) return false
+    }
+    return true
+}
+
+private fun ToonWriter.writeCell(value: Any, childPlan: TablePlan?) {
+    if (childPlan == null) {
+        write(value as String)
+    } else {
+        writeRowCells(value as CapturedElement.Object, childPlan, scratch = null)
     }
 }

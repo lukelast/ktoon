@@ -41,6 +41,9 @@ kotlin {
             group("nonWasm") {
                 withCompilations { it.target.platformType != KotlinPlatformType.wasm }
             }
+            group("nonJvm") {
+                withCompilations { it.target.platformType != KotlinPlatformType.jvm }
+            }
         }
     }
     jvm {

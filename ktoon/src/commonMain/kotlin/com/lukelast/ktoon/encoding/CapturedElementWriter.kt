@@ -2,151 +2,76 @@ package com.lukelast.ktoon.encoding
 
 /** Selects the §9 layout for each [CapturedElement] and writes it to the output. */
 internal class CapturedElementWriter(private val writer: ToonWriter) {
-    /** The position a value occupies, which constrains the forms available to it (§9, §10). */
-    enum class ArrayPosition {
-        ROOT,
-        FIELD,
-
-        /** Keyless value directly after a list-item hyphen; tabular and keyed forms don't apply. */
-        LIST_ITEM,
-    }
-
-    // ----- objects -----
-
-    /**
-     * Writes a captured root object: keyed tabular when eligible (§9.5), plain fields otherwise.
-     */
-    fun writeRootObject(entries: List<Pair<String, CapturedElement>>) {
-        val columns = detectKeyedSchema(entries)
-        if (columns != null) {
-            writer.writeKeyedTable(null, entries, columns, 0)
-            return
-        }
-        entries.forEachIndexed { i, (name, element) ->
-            if (i > 0) writer.writeNewline()
-            writer.writeIndent(0)
-            writeField(name, element, 0)
+    fun writeRoot(value: Any) {
+        when (value) {
+            is String -> writer.write(value)
+            is CapturedElement.Object -> writeObject(null, value, 0)
+            is CapturedElement.Array -> writeArray(null, value.elements, 0)
+            else -> error("Unexpected captured value")
         }
     }
 
-    /**
-     * Writes a captured object in field position, starting at the key: a keyed table, a bare `key:`
-     * for an empty object (§8), or `key:` with nested fields at depth +1.
-     */
-    fun writeObjectField(
-        name: String,
-        entries: List<Pair<String, CapturedElement>>,
-        indentLevel: Int,
-    ) {
-        val columns = detectKeyedSchema(entries)
-        if (columns != null) {
-            writer.writeKeyedTable(name, entries, columns, indentLevel)
+    /** Keyed form is available at the root or in a field, never directly after a hyphen. */
+    fun writeObject(key: String?, obj: CapturedElement.Object, indentLevel: Int) {
+        val plan = detectKeyedPlan(obj)
+        if (plan != null) {
+            writer.writeKeyedTable(key, obj, plan, indentLevel)
         } else {
-            writer.writeKeyWithColon(name)
-            writeNestedFields(entries, indentLevel, firstInline = false)
+            if (key != null) writer.writeKeyWithColon(key)
+            writeFields(obj, if (key == null) 0 else indentLevel + 1, firstInline = key == null)
         }
     }
 
-    private fun writeField(name: String, element: CapturedElement, indentLevel: Int) {
-        when (element) {
-            is CapturedElement.Primitive -> writer.writeKeyValue(name, element.token)
-            is CapturedElement.Array ->
-                writeArray(name, element.elements, indentLevel, ArrayPosition.FIELD)
-            is CapturedElement.Object -> writeObjectField(name, element.entries, indentLevel)
+    private fun writeField(name: String, value: Any, indentLevel: Int) {
+        when (value) {
+            is String -> writer.writeKeyValue(name, value)
+            is CapturedElement.Array -> writeArray(name, value.elements, indentLevel)
+            is CapturedElement.Object -> writeObject(name, value, indentLevel)
         }
     }
 
-    /**
-     * Writes an object's fields at depth [indentLevel] + 1. When [firstInline] is true the first
-     * field continues the current line (list-item objects, §10).
-     */
-    private fun writeNestedFields(
-        entries: List<Pair<String, CapturedElement>>,
-        indentLevel: Int,
-        firstInline: Boolean,
-    ) {
-        entries.forEachIndexed { i, (name, value) ->
-            if (i > 0 || !firstInline) {
-                writer.writeNewline()
-                writer.writeIndent(indentLevel + 1)
-            }
-            writeField(name, value, indentLevel + 1)
+    private fun writeFields(obj: CapturedElement.Object, indentLevel: Int, firstInline: Boolean) {
+        val names = obj.names
+        val values = obj.values
+        for (i in names.indices) {
+            if (i > 0 || !firstInline) writer.writeNewlineAndIndent(indentLevel)
+            writeField(names[i], values[i], indentLevel)
         }
     }
 
-    // ----- arrays -----
-
-    fun writeArray(
-        key: String?,
-        elements: List<CapturedElement>,
-        indentLevel: Int,
-        position: ArrayPosition,
-    ) {
-        if (elements.isEmpty()) {
-            writeEmptyArray(key, position)
-            return
-        }
-        if (elements.all { it is CapturedElement.Primitive }) {
-            writeInlineArray(key, elements)
-            return
-        }
-        // §9.4: tabular form is unavailable directly after a list-item hyphen
-        val columns =
-            if (position == ArrayPosition.LIST_ITEM) null else detectTabularSchema(elements)
-        if (columns != null) {
-            writer.writeTabularArray(key, elements, columns, indentLevel)
-        } else {
-            writeListArray(key, elements, indentLevel)
-        }
+    fun writeArray(key: String?, elements: List<Any>, indentLevel: Int, listItem: Boolean = false) {
+        writer.writeArray<String>(
+            key,
+            elements,
+            listItem,
+            writePrimitive = { writer.write(it) },
+            tryWriteTable = {
+                val plan = detectTabularPlan(elements)
+                if (plan != null) writer.writeTabularArray(key, elements, plan, indentLevel)
+                plan != null
+            },
+            writeListItem = { writeListItem(elements[it], indentLevel + 1) },
+        )
     }
 
-    private fun writeEmptyArray(key: String?, position: ArrayPosition) {
-        when (position) {
-            // §9.1: canonical empty-array forms
-            ArrayPosition.FIELD ->
-                writer.writeKeyValue(
-                    checkNotNull(key) { "Arrays in field position require a key" },
-                    "[]",
-                )
-            ArrayPosition.ROOT -> writer.write("[]")
-            // §9.2/§9.4: encoders still emit the legacy form in list-item position
-            ArrayPosition.LIST_ITEM -> writer.writeArrayHeader(null, 0)
-        }
-    }
-
-    private fun writeInlineArray(key: String?, elements: List<CapturedElement>) {
-        writer.writeArrayHeader(key, elements.size)
-        writer.writeSpace()
-        elements.forEachIndexed { i, e ->
-            writer.write((e as CapturedElement.Primitive).token)
-            if (i < elements.lastIndex) writer.writeDelimiter()
-        }
-    }
-
-    private fun writeListArray(key: String?, elements: List<CapturedElement>, indentLevel: Int) {
-        writer.writeArrayHeader(key, elements.size)
-        elements.forEach { writeListItem(it, indentLevel + 1) }
-    }
-
-    private fun writeListItem(element: CapturedElement, indentLevel: Int) {
-        writer.writeNewline()
-        writer.writeIndent(indentLevel)
+    private fun writeListItem(element: Any, indentLevel: Int) {
+        writer.writeNewlineAndIndent(indentLevel)
         writer.writeDash()
         when (element) {
-            is CapturedElement.Primitive -> {
+            is String -> {
                 writer.writeSpace()
-                writer.write(element.token)
+                writer.write(element)
             }
             is CapturedElement.Object -> {
                 // §10: an empty-object list item is the bare marker "-"
-                if (element.entries.isNotEmpty()) {
+                if (element.isNotEmpty()) {
                     writer.writeSpace()
-                    writeNestedFields(element.entries, indentLevel, firstInline = true)
+                    writeFields(element, indentLevel + 1, firstInline = true)
                 }
             }
             is CapturedElement.Array -> {
                 writer.writeSpace()
-                writeArray(null, element.elements, indentLevel, ArrayPosition.LIST_ITEM)
+                writeArray(null, element.elements, indentLevel, listItem = true)
             }
         }
     }

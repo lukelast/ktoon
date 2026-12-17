@@ -3,61 +3,60 @@ package com.lukelast.ktoon.encoding
 /** §9.5 requires at least two entries when encoding a keyed table. */
 internal const val MIN_KEYED_ENTRIES = 2
 
+/** Up to this many columns, pairwise duplicate checking avoids allocating a HashMap. */
+internal const val SMALL_COLUMN_COUNT = 8
+
+/** Capacity headroom numerator/denominator matching HashMap's default 0.75 load factor. */
+private const val HASH_MAP_CAPACITY_NUM = 4
+private const val HASH_MAP_CAPACITY_DENOM = 3
+
 /** Columns in the first row's field order, including any nested groups. */
 internal typealias TableSchema = List<TableColumn>
 
 /** A primitive column has no children. A nested field group has at least one child. */
-internal class TableColumn(val name: String, val children: TableSchema? = null)
+internal class TableColumn(
+    val name: String,
+    val children: TableSchema? = null,
+)
 
-/** §9.3: return columns in first-row order, or null if the array requires another form. */
-@Suppress("ReturnCount")
-internal fun detectTabularSchema(elements: List<CapturedElement>): TableSchema? {
-    if (elements.isEmpty()) return null
-    val objects = elements.map { (it as? CapturedElement.Object)?.entries ?: return null }
-    return detectColumns(objects)
+/** Both representations already hold an indexed list. Validate it once without copying the rows. */
+internal inline fun <reified T : Any> List<*>.tableRowsOrNull(): List<T>? {
+    if (isEmpty() || indices.any { this[it] !is T }) return null
+    @Suppress("UNCHECKED_CAST")
+    return this as List<T>
 }
 
-/** §9.5: keyed table entries must share a non-empty schema. */
-@Suppress("ReturnCount")
-internal fun detectKeyedSchema(entries: List<Pair<String, CapturedElement>>): TableSchema? {
-    if (entries.size < MIN_KEYED_ENTRIES) return null
-    val objects = entries.map { (_, value) ->
-        (value as? CapturedElement.Object)?.entries ?: return null
-    }
-    return detectColumns(objects)
-}
+/** Dynamic rows also need alignment information at each level of the schema. */
+internal class TablePlan(
+    val columns: TableSchema,
+    val allAligned: Boolean,
+    val childPlans: Array<TablePlan?>?,
+    // Only captured rows need a name index. JSON objects already support lookup by name.
+    val nameToIndex: Map<String, Int>?,
+)
 
-@Suppress("ReturnCount")
-private fun detectColumns(objects: List<List<Pair<String, CapturedElement>>>): TableSchema? {
-    val first = objects.first()
-    if (first.isEmpty()) return null // empty objects are excluded (§9.3)
-    val names = first.map { it.first }
-    val nameSet = names.toSet()
-    if (names.size != nameSet.size) return null
-    for (other in objects) {
-        // §9.3: every object must carry the same *set* of keys. Comparing sets rather than
-        // membership also rejects an object that repeats one name and so lacks another;
-        // the column lookup below assumes each name is present exactly once.
-        if (other.size != names.size) return null
-        if (other.mapTo(mutableSetOf()) { it.first } != nameSet) return null
-    }
-
-    // Index each object once: looking a name up by scanning its entry list would make
-    // detection quadratic in the field count.
-    val indexed = objects.map { obj -> obj.toMap() }
+/** Build the same header and nested plans for either representation of a validated row set. */
+internal inline fun buildTablePlan(
+    names: List<String>,
+    allAligned: Boolean,
+    nameToIndex: Map<String, Int>? = null,
+    isGroup: (Int) -> Boolean,
+    planGroup: (Int) -> TablePlan?,
+): TablePlan? {
     val columns = ArrayList<TableColumn>(names.size)
-    for (name in names) {
-        val values = indexed.map { obj -> obj.getValue(name) }
-        when {
-            values.all { it is CapturedElement.Primitive } -> columns.add(TableColumn(name))
-            values.all { it is CapturedElement.Object && it.entries.isNotEmpty() } -> {
-                val children =
-                    detectColumns(values.map { (it as CapturedElement.Object).entries })
-                        ?: return null
-                columns.add(TableColumn(name, children))
-            }
-            else -> return null
+    var children: Array<TablePlan?>? = null
+    for (i in names.indices) {
+        if (isGroup(i)) {
+            val child = planGroup(i) ?: return null
+            if (children == null) children = arrayOfNulls(names.size)
+            children[i] = child
+            columns.add(TableColumn(names[i], child.columns))
+        } else {
+            columns.add(TableColumn(names[i]))
         }
     }
-    return columns
+    return TablePlan(columns, allAligned, children, nameToIndex)
 }
+
+internal fun hashMapCapacity(expectedSize: Int): Int =
+    (expectedSize * HASH_MAP_CAPACITY_NUM) / HASH_MAP_CAPACITY_DENOM + 1

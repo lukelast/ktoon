@@ -3,6 +3,9 @@ package com.lukelast.ktoon
 import com.lukelast.ktoon.decoding.ToonLinePreprocessor
 import com.lukelast.ktoon.decoding.ToonParser
 import com.lukelast.ktoon.decoding.ToonRootDecoder
+import com.lukelast.ktoon.encoding.CapturedElementWriter
+import com.lukelast.ktoon.encoding.JsonElementWriter
+import com.lukelast.ktoon.encoding.JsonStringParser
 import com.lukelast.ktoon.encoding.ToonRootEncoder
 import com.lukelast.ktoon.encoding.ToonWriter
 import com.lukelast.ktoon.serializers.KtoonJsonElementSerializer
@@ -56,20 +59,23 @@ class Ktoon(
      * @return The encoded TOON string
      * @throws KtoonEncodingException if encoding fails
      */
-    // Public entry point: KtoonException passes through, anything else is wrapped so callers only
-    // ever see this library's exception type.
-    @Suppress("TooGenericExceptionCaught")
-    override fun <T> encodeToString(serializer: SerializationStrategy<T>, value: T): String {
-        val writer = ToonWriter(configuration)
-        val encoder = ToonRootEncoder(writer, serializersModule)
+    override fun <T> encodeToString(serializer: SerializationStrategy<T>, value: T): String =
+        encodeWithWriter { writer ->
+            ToonRootEncoder(writer, serializersModule).encodeSerializableValue(serializer, value)
+        }
 
+    @Suppress("TooGenericExceptionCaught")
+    private inline fun encodeWithWriter(write: (ToonWriter) -> Unit): String {
+        val writer = ToonWriter(configuration)
         try {
-            encoder.encodeSerializableValue(serializer, value)
+            write(writer)
             return writer.toString()
         } catch (e: KtoonException) {
             throw e
         } catch (e: Exception) {
             throw KtoonEncodingException("Failed to encode value to TOON format", e)
+        } finally {
+            writer.release()
         }
     }
 
@@ -118,12 +124,16 @@ class Ktoon(
     inline fun <reified T> encodeToString(value: T): String =
         encodeToString(kotlinx.serialization.serializer(), value)
 
-    fun encodeJsonToToon(jsonElement: JsonElement): String =
-        encodeToString(KtoonJsonElementSerializer, jsonElement)
+    fun encodeJsonToToon(jsonElement: JsonElement): String = encodeWithWriter {
+        JsonElementWriter(it).writeRoot(jsonElement)
+    }
 
     fun encodeJsonToToon(json: String): String {
-        // The JSON tree reader recurses per container, so the depth budget has to be applied
-        // before parsing rather than while serializing the parsed tree.
+        val parsed = JsonStringParser(json, configuration).parseRootOrNull()
+        if (parsed != null) {
+            return encodeWithWriter { CapturedElementWriter(it).writeRoot(parsed) }
+        }
+        // Fallback for malformed JSON so kotlinx.serialization.json produces its exact error.
         checkJsonNestingDepth(json, configuration.maxNestingDepth)
         val jsonElement = Json.parseToJsonElement(json)
         return encodeJsonToToon(jsonElement)
