@@ -50,7 +50,9 @@ internal class CapturedElementWriter(private val writer: ToonWriter) {
                 if (plan != null) writer.writeTabularArray(key, elements, plan, indentLevel)
                 plan != null
             },
-            writeListItem = { writeListItem(elements[it], indentLevel + 1) },
+            writeListItems = {
+                for (i in elements.indices) writeListItem(elements[i], indentLevel + 1)
+            },
         )
     }
 

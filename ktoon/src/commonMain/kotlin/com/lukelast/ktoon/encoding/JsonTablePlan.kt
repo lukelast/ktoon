@@ -29,15 +29,20 @@ internal fun KtoonConfiguration.detectKeyedPlan(obj: JsonObject, entryDepth: Int
     return detectColumnsPlan(rows, entryDepth)
 }
 
+/** Rows may come straight from a caller's `JsonArray`, where only iteration is sure to be cheap. */
+private inline fun <T> List<T>.forEachAfterFirst(action: (T) -> Unit) {
+    val iterator = iterator()
+    iterator.next()
+    while (iterator.hasNext()) action(iterator.next())
+}
+
 @Suppress("ReturnCount", "CyclomaticComplexMethod", "LongMethod")
 private fun KtoonConfiguration.detectColumnsPlan(rows: List<JsonObject>, depth: Int): TablePlan? {
     val first = rows[0]
     val colCount = first.size
     if (colCount == 0) return null
 
-    for (r in 1 until rows.size) {
-        if (rows[r].size != colCount) return null
-    }
+    rows.forEachAfterFirst { row -> if (row.size != colCount) return null }
 
     val colNames = ArrayList<String>(colCount)
     val isPrimitiveCol = BooleanArray(colCount)
@@ -51,8 +56,7 @@ private fun KtoonConfiguration.detectColumnsPlan(rows: List<JsonObject>, depth: 
 
     checkEncoderNesting(depth)
     var allAligned = !sortFields || colCount == 1
-    for (r in 1 until rows.size) {
-        val row = rows[r]
+    rows.forEachAfterFirst { row ->
         if (allAligned) {
             var c = 0
             for ((k, v) in row) {
@@ -74,7 +78,7 @@ private fun KtoonConfiguration.detectColumnsPlan(rows: List<JsonObject>, depth: 
 
     return buildTablePlan(colNames, allAligned, isGroup = { !isPrimitiveCol[it] }) { column ->
         val name = colNames[column]
-        val children = List(rows.size) { rows[it].getValue(name) as JsonObject }
+        val children = rows.map { it.getValue(name) as JsonObject }
         detectColumnsPlan(children, depth + 1)
     }
 }

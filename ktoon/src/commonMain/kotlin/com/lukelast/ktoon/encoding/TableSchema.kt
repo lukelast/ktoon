@@ -19,9 +19,9 @@ internal class TableColumn(
     val children: TableSchema? = null,
 )
 
-/** Both representations already hold an indexed list. Validate it once without copying the rows. */
+/** Validate the rows once without copying them. */
 internal inline fun <reified T : Any> List<*>.tableRowsOrNull(): List<T>? {
-    if (isEmpty() || indices.any { this[it] !is T }) return null
+    if (isEmpty() || any { it !is T }) return null
     @Suppress("UNCHECKED_CAST")
     return this as List<T>
 }

@@ -11,6 +11,7 @@ internal fun ToonWriter.writeEmptyArray(key: String?, listItem: Boolean = false)
 
 /**
  * §9: select the layout before writing anything. Inline so both representations keep typed loops.
+ * Iterate instead of indexing: a caller's `JsonArray` may wrap a list with linear-time access.
  */
 @Suppress("LongParameterList")
 internal inline fun <reified P : Any> ToonWriter.writeArray(
@@ -19,20 +20,20 @@ internal inline fun <reified P : Any> ToonWriter.writeArray(
     listItem: Boolean,
     writePrimitive: (P) -> Unit,
     tryWriteTable: () -> Boolean,
-    writeListItem: (Int) -> Unit,
+    writeListItems: () -> Unit,
 ) {
     if (elements.isEmpty()) {
         writeEmptyArray(key, listItem)
-    } else if (elements.indices.all { elements[it] is P }) {
+    } else if (elements.all { it is P }) {
         writeArrayHeader(key, elements.size)
         writeSpace()
-        for (i in elements.indices) {
+        elements.forEachIndexed { i, element ->
             if (i > 0) writeDelimiter()
-            writePrimitive(elements[i] as P)
+            writePrimitive(element as P)
         }
     } else if (listItem || !tryWriteTable()) {
         // §9.4 excludes tabular form directly after a list-item hyphen.
         writeArrayHeader(key, elements.size)
-        for (i in elements.indices) writeListItem(i)
+        writeListItems()
     }
 }

@@ -86,7 +86,9 @@ internal class JsonElementWriter(private val writer: ToonWriter) {
                 if (plan != null) writeTabularArray(key, array, plan, indentLevel)
                 plan != null
             },
-            writeListItem = { writeListItem(array[it], indentLevel + 1, depth) },
+            writeListItems = {
+                for (element in array) writeListItem(element, indentLevel + 1, depth)
+            },
         )
     }
 
@@ -125,9 +127,9 @@ internal class JsonElementWriter(private val writer: ToonWriter) {
     ) {
         writer.writeArrayHeader(key, array.size, plan.columns)
         val rowIndent = indentLevel + 1
-        for (i in array.indices) {
+        for (row in array) {
             writer.writeNewlineAndIndent(rowIndent)
-            writeJsonRowCells(array[i] as JsonObject, plan)
+            writeJsonRowCells(row as JsonObject, plan)
         }
     }
 
