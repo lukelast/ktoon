@@ -74,10 +74,4 @@ private fun SerialDescriptor.couldBeKeyed(): Boolean =
     }
 
 private fun SerialDescriptor.isObjectLike(): Boolean =
-    when (kind) {
-        StructureKind.CLASS,
-        StructureKind.OBJECT,
-        StructureKind.MAP,
-        SerialKind.CONTEXTUAL -> true
-        else -> false
-    }
+    isObjectKind() || kind == StructureKind.MAP || kind == SerialKind.CONTEXTUAL
