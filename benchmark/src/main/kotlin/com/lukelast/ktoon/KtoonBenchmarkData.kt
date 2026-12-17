@@ -2,7 +2,13 @@
 
 package com.lukelast.ktoon
 
+import kotlin.time.Instant
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 private const val TABLE_ROWS = 200
@@ -15,6 +21,17 @@ internal class KtoonBenchmarkData {
             val row = LOG_ROW_SEED[i % LOG_ROW_SEED.size]
             row.copy(id = LOG_ROW_SEED.first().id + i, durationMs = row.durationMs + i)
         }
+    val customLogRows = logRows.map {
+        CustomLogRow(
+            RequestId(it.id),
+            it.level,
+            ServiceName(it.service),
+            it.message,
+            it.durationMs,
+            it.ok,
+        )
+    }
+    val events = logRows.mapIndexed { i, row -> TimedEvent(row.id, instantAt(i), row.message) }
     val readings =
         List(TABLE_ROWS) { i ->
             val reading = READING_SEED[i % READING_SEED.size]
@@ -50,6 +67,9 @@ internal class KtoonBenchmarkData {
     val quotedStrings = messages("\"node\"", "us,nyc", "a\tb\nc!", "c:\\tmp")
     val unicodeStrings = messages("東京支店🚀", "서울지점🌏", "日本語の文字", "über新宿")
 
+    val requestIds = List(SERIES_POINTS) { RequestId(90001L + it * 7) }
+    val instants = List(SERIES_POINTS) { instantAt(it) }
+
     val numbers = List(SERIES_POINTS) { (it - 250) / 8.0 }
     // Both extremes require exponent expansion, even after checking for whole numbers.
     val scientificNumbers =
@@ -70,6 +90,8 @@ internal class KtoonBenchmarkData {
 
 private fun messages(vararg sources: String): List<String> =
     List(SERIES_POINTS) { i -> "request $i from ${sources[i % sources.size]}" }
+
+private fun instantAt(index: Int): Instant = Instant.fromEpochSeconds(1700000000L + index * 61)
 
 @Serializable
 internal data class ServerConfig(
@@ -114,6 +136,43 @@ private val LOG_ROW_SEED =
         LogRow(90009, "WARN", "auth", "password nearing expiry", 18, true),
         LogRow(90010, "INFO", "billing", "invoice generated", 96, true),
     )
+
+// ----- tabular with custom primitive serializers -----
+
+// Both serializers do no formatting of their own, so timings show the encoder's overhead.
+
+internal data class RequestId(val value: Long)
+
+internal object RequestIdSerializer : KSerializer<RequestId> {
+    override val descriptor = PrimitiveSerialDescriptor("RequestId", PrimitiveKind.LONG)
+
+    override fun serialize(encoder: Encoder, value: RequestId) = encoder.encodeLong(value.value)
+
+    override fun deserialize(decoder: Decoder) = RequestId(decoder.decodeLong())
+}
+
+internal data class ServiceName(val value: String)
+
+internal object ServiceNameSerializer : KSerializer<ServiceName> {
+    override val descriptor = PrimitiveSerialDescriptor("ServiceName", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: ServiceName) = encoder.encodeString(value.value)
+
+    override fun deserialize(decoder: Decoder) = ServiceName(decoder.decodeString())
+}
+
+/** Mirrors [LogRow] with custom types in two columns. */
+@Serializable
+internal data class CustomLogRow(
+    @Serializable(with = RequestIdSerializer::class) val id: RequestId,
+    val level: String,
+    @Serializable(with = ServiceNameSerializer::class) val service: ServiceName,
+    val message: String,
+    val durationMs: Int,
+    val ok: Boolean,
+)
+
+@Serializable internal data class TimedEvent(val id: Long, val at: Instant, val message: String)
 
 // ----- tabular with a nested-uniform column -----
 

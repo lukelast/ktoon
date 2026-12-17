@@ -1,5 +1,6 @@
 package com.lukelast.ktoon
 
+import kotlin.time.Instant
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
 import kotlinx.benchmark.BenchmarkTimeUnit
@@ -25,12 +26,16 @@ open class KtoonBenchmark {
     private val reportSerializer = ServiceReport.serializer()
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
     private val logRowSerializer = ListSerializer(LogRow.serializer())
+    private val customLogRowSerializer = ListSerializer(CustomLogRow.serializer())
+    private val timedEventSerializer = ListSerializer(TimedEvent.serializer())
     private val readingSerializer = ListSerializer(Reading.serializer())
     private val metricsSerializer = MapSerializer(String.serializer(), Metrics.serializer())
     private val orderSerializer = ListSerializer(Order.serializer())
     private val seriesSerializer = Series.serializer()
     private val stringListSerializer = ListSerializer(String.serializer())
     private val numberListSerializer = ListSerializer(Double.serializer())
+    private val requestIdListSerializer = ListSerializer(RequestIdSerializer)
+    private val instantListSerializer = ListSerializer(Instant.serializer())
 
     /** Fail the smoke run if a fixture silently switches to a different output form. */
     @Setup
@@ -39,6 +44,10 @@ open class KtoonBenchmark {
             encodeTabular()
                 .startsWith("[${data.logRows.size}]{id,level,service,message,durationMs,ok}:"),
         )
+        check(encodeTabularCustom() == encodeTabular())
+        check(encodeTabularInstant().startsWith("[${data.events.size}]{id,at,message}:"))
+        check(encodeCustomValues().startsWith("[${data.requestIds.size}]: "))
+        check(encodeInstants().startsWith("[${data.instants.size}]: "))
         check(
             encodeTabularNested()
                 .startsWith("[${data.readings.size}]{sensor,celsius,at{lat,lon}}:"),
@@ -58,6 +67,14 @@ open class KtoonBenchmark {
     @Benchmark fun encodeMap(): String = ktoon.encodeToString(mapSerializer, data.labels)
 
     @Benchmark fun encodeTabular(): String = ktoon.encodeToString(logRowSerializer, data.logRows)
+
+    /** Writes the same output as [encodeTabular], so the difference is the custom columns. */
+    @Benchmark
+    fun encodeTabularCustom(): String =
+        ktoon.encodeToString(customLogRowSerializer, data.customLogRows)
+
+    @Benchmark
+    fun encodeTabularInstant(): String = ktoon.encodeToString(timedEventSerializer, data.events)
 
     @Benchmark
     fun encodeTabularNested(): String = ktoon.encodeToString(readingSerializer, data.readings)
@@ -88,6 +105,13 @@ open class KtoonBenchmark {
     @Benchmark
     fun encodeScientificNumbers(): String =
         ktoon.encodeToString(numberListSerializer, data.scientificNumbers)
+
+    @Benchmark
+    fun encodeCustomValues(): String =
+        ktoon.encodeToString(requestIdListSerializer, data.requestIds)
+
+    @Benchmark
+    fun encodeInstants(): String = ktoon.encodeToString(instantListSerializer, data.instants)
 
     @Benchmark fun encodeJsonString(): String = ktoon.encodeJsonToToon(data.jsonString)
 
