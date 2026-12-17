@@ -18,7 +18,9 @@ internal abstract class PrimitiveEncoder(
     private val valueQuotingContext: QuotingContext,
 ) : AbstractEncoder(), ToonNumberSink {
 
-    /** Receives a formatted token, ready to write or store. */
+    /**
+     * Receives an already encoded value token or, from a map encoder at a key position, a raw key.
+     */
     protected abstract fun writePrimitive(value: String)
 
     final override fun encodeNumberLiteral(literal: String) =

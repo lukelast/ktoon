@@ -14,7 +14,7 @@ import kotlinx.serialization.modules.SerializersModule
  */
 @OptIn(ExperimentalSerializationApi::class)
 internal class UnsignedNumberDecoder(
-    private val value: ToonValue,
+    private val toonValue: ToonValue,
     override val serializersModule: SerializersModule,
     private val isMapKey: Boolean = false,
 ) : AbstractDecoder() {
@@ -29,19 +29,19 @@ internal class UnsignedNumberDecoder(
     override fun decodeLong(): Long = decodeUnsigned(ULong.MAX_VALUE, "ULong").toLong()
 
     private fun decodeUnsigned(max: ULong, target: String): ULong {
-        val lexeme =
+        val literal =
             when {
-                value is ToonValue.Number -> value.lexeme
-                value is ToonValue.String && isMapKey -> value.value
+                toonValue is ToonValue.Number -> toonValue.literal
+                toonValue is ToonValue.String && isMapKey -> toonValue.value
                 else ->
                     throw KtoonDecodingException.typeMismatch(
                         target,
-                        value::class.simpleName ?: "unknown",
+                        toonValue::class.simpleName ?: "unknown",
                     )
             }
-        val exact = if (matchesNumberGrammar(lexeme)) exactULongOrNull(lexeme) else null
+        val exact = if (matchesNumberGrammar(literal)) exactULongOrNull(literal) else null
         if (exact == null || exact > max) {
-            throw KtoonDecodingException("Cannot decode '$lexeme' as $target")
+            throw KtoonDecodingException("Cannot decode '$literal' as $target")
         }
         return exact
     }

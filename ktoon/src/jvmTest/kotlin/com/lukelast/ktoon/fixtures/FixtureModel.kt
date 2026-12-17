@@ -73,7 +73,7 @@ data class FixtureOptions(
     val indentSize: Int = 2,
     val strict: Boolean = true,
 ) {
-    fun toToonConfiguration(): KtoonConfiguration {
+    fun toKtoonConfiguration(): KtoonConfiguration {
         return KtoonConfiguration(
             delimiter = delimiter.toDelimiter(),
             indentSize = indentSize,

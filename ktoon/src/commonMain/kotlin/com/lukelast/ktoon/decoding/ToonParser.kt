@@ -95,10 +95,11 @@ internal class ToonParser(
      * message quotes the header's own length text, so a declaration beyond the host's number range
      * is reported as the document wrote it.
      */
-    private fun validateCount(header: LineValue.Header, actual: Int, lineNumber: Int) {
+    private fun validateCount(header: LineClassification.Header, actual: Int, lineNumber: Int) {
         if (config.strictMode && header.lengthText.toIntOrNull() != actual) {
+            val countName = if (header.keyed) "Entry count" else "Array length"
             throw KtoonValidationException(
-                "Array length mismatch: declared ${header.lengthText}, found $actual",
+                "$countName mismatch: declared ${header.lengthText}, found $actual",
                 lineNumber,
             )
         }
@@ -116,20 +117,26 @@ internal class ToonParser(
 
     /** A root or list item can be a scalar, a keyless header, or an object's first field. */
     private fun readValue(line: PreparedLine, content: String, isItem: Boolean): ToonValue {
-        val value = ToonLineLexer(config, line.lineNumber).classify(content)
+        val classification = ToonLineLexer(config, line.lineNumber).classify(content)
         return when {
-            value is LineValue.Scalar -> readPrimitiveOrEmptyArray(value.content, line.lineNumber)
-            value is LineValue.Header && value.keyToken.isEmpty() -> {
-                if (isItem && value.fields != null) {
+            classification is LineClassification.Scalar ->
+                readPrimitiveOrEmptyArray(classification.content, line.lineNumber)
+            classification is LineClassification.Header && classification.keyToken.isEmpty() -> {
+                if (isItem && classification.fields != null) {
                     throw KtoonParsingException(
                         "Keyless fields-bearing header as list item",
                         line.lineNumber,
                     )
                 }
-                readValueFromHeader(value, line.depth, line.lineNumber)
+                readValueFromHeader(classification, line.depth, line.lineNumber)
             }
             // §10: the field on the marker line already occupies the object's field depth.
-            else -> readObject(if (isItem) line.depth + 1 else line.depth, value, line.lineNumber)
+            else ->
+                readObject(
+                    if (isItem) line.depth + 1 else line.depth,
+                    classification,
+                    line.lineNumber,
+                )
         }
     }
 
@@ -140,7 +147,11 @@ internal class ToonParser(
     private fun readEmptyObject(lineNumber: Int): ToonValue.Object =
         withNesting(lineNumber) { ToonValue.Object(emptyMap()) }
 
-    private fun readObject(depth: Int, first: LineValue, lineNumber: Int): ToonValue.Object =
+    private fun readObject(
+        depth: Int,
+        first: LineClassification,
+        lineNumber: Int,
+    ): ToonValue.Object =
         withNesting(lineNumber) {
             val properties = mutableMapOf<String, ToonValue>()
             readField(properties, first, depth, lineNumber)
@@ -154,24 +165,24 @@ internal class ToonParser(
 
     private fun readField(
         properties: MutableMap<String, ToonValue>,
-        field: LineValue,
+        field: LineClassification,
         depth: Int,
         lineNumber: Int,
     ) {
         when (field) {
-            is LineValue.Scalar ->
+            is LineClassification.Scalar ->
                 throw KtoonParsingException("Misplaced scalar line (missing colon?)", lineNumber)
-            is LineValue.KeyValue -> {
+            is LineClassification.KeyValue -> {
                 val key = unquote(field.keyToken, lineNumber)
                 val value =
-                    if (field.inlineValue.isEmpty()) readNestedObject(depth, lineNumber)
-                    else readPrimitiveOrEmptyArray(field.inlineValue, lineNumber)
+                    if (field.inlineValueText.isEmpty()) readNestedObject(depth, lineNumber)
+                    else readPrimitiveOrEmptyArray(field.inlineValueText, lineNumber)
                 insertProperty(properties, key, value, lineNumber)
             }
-            is LineValue.Header -> {
+            is LineClassification.Header -> {
                 if (field.keyToken.isEmpty()) {
                     throw KtoonParsingException(
-                        "Array header without a key in object field position",
+                        "Header without a key in object field position",
                         lineNumber,
                     )
                 }
@@ -210,7 +221,7 @@ internal class ToonParser(
     }
 
     private fun readValueFromHeader(
-        header: LineValue.Header,
+        header: LineClassification.Header,
         depth: Int,
         lineNumber: Int,
     ): ToonValue =
@@ -234,7 +245,7 @@ internal class ToonParser(
         }
 
     private fun readTable(
-        header: LineValue.Header,
+        header: LineClassification.Header,
         fields: List<FieldNode>,
         depth: Int,
         lineNumber: Int,
@@ -272,7 +283,7 @@ internal class ToonParser(
 
     /** A header span starts at its first content line and includes every nested scope (§12). */
     private inline fun readHeaderSpan(
-        header: LineValue.Header,
+        header: LineClassification.Header,
         parent: Int,
         lineNumber: Int,
         read: (PreparedLine) -> Unit,
@@ -414,7 +425,10 @@ internal class ToonParser(
         return ToonValue.String(unquoted)
     }
 
-    /** Tries to parse a string as a number. Returns null if not a valid number token. */
+    /**
+     * Tries to parse a string as a number. Returns null if the token does not match the number
+     * grammar, or if it is a valid literal outside the supported numeric domain (e.g. `1e400`).
+     */
     @Suppress("ReturnCount")
     private fun parseNumberOrNull(str: String): ToonValue? {
         if (!matchesNumberGrammar(str)) return null
@@ -453,9 +467,9 @@ internal sealed interface ToonValue {
      *
      * @property hostValue the host representation (Int, Long, or Double), which may be an
      *   approximation of a literal that needs more precision than the host type carries
-     * @property lexeme the accepted source token, which carries the exact value (§4)
+     * @property literal the accepted source token, which carries the exact value (§4)
      */
-    data class Number(val hostValue: kotlin.Number, val lexeme: kotlin.String) : ToonValue
+    data class Number(val hostValue: kotlin.Number, val literal: kotlin.String) : ToonValue
 
     /** String value */
     data class String(val value: kotlin.String) : ToonValue

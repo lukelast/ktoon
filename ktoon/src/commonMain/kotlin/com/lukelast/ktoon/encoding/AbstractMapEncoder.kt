@@ -25,7 +25,7 @@ internal abstract class AbstractMapEncoder(
         return true
     }
 
-    protected open fun beginEntry(index: Int) = Unit
+    protected open fun beginEntry(keyElementIndex: Int) = Unit
 
     protected abstract fun writeMapValue(key: String, valueToken: String)
 

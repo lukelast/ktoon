@@ -65,39 +65,39 @@ internal class ToonRootDecoder(
 /**
  * Decoder for primitive TOON values.
  *
- * @property isMapKey true when [value] is a map's property name rather than a decoded value. Only
- *   then may text be converted to another primitive type: the parser has already decided the type
- *   of every real value (§4), so converting a string there would undo that decision.
+ * @property isMapKey true when [toonValue] is a map's property name rather than a decoded value.
+ *   Only then may text be converted to another primitive type: the parser has already decided the
+ *   type of every real value (§4), so converting a string there would undo that decision.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Suppress("TooManyFunctions")
 internal class ToonPrimitiveDecoder(
-    private val value: ToonValue,
+    private val toonValue: ToonValue,
     override val serializersModule: SerializersModule,
     private val isMapKey: Boolean = false,
 ) : AbstractDecoder(), ToonValueSource {
 
-    override fun currentToonValue(): ToonValue = value
+    override fun currentToonValue(): ToonValue = toonValue
 
     override fun decodeNull(): Nothing? {
         return null
     }
 
     override fun decodeNotNullMark(): Boolean {
-        return value != ToonValue.Null
+        return toonValue != ToonValue.Null
     }
 
     override fun decodeBoolean(): Boolean {
         return when {
-            value is ToonValue.Boolean -> value.value
+            toonValue is ToonValue.Boolean -> toonValue.value
             // §4 keeps quoted values as strings. Only map keys are always textual.
-            value is ToonValue.String && isMapKey ->
-                value.value.toBooleanStrictOrNull()
-                    ?: throw KtoonDecodingException("Cannot parse '${value.value}' as Boolean")
+            toonValue is ToonValue.String && isMapKey ->
+                toonValue.value.toBooleanStrictOrNull()
+                    ?: throw KtoonDecodingException("Cannot parse '${toonValue.value}' as Boolean")
             else ->
                 throw KtoonDecodingException.typeMismatch(
                     "Boolean",
-                    value::class.simpleName ?: "unknown",
+                    toonValue::class.simpleName ?: "unknown",
                 )
         }
     }
@@ -119,19 +119,19 @@ internal class ToonPrimitiveDecoder(
      * would hand back a different number from the one the document carried.
      */
     private fun decodeIntegral(min: Long, max: Long, target: String): Long {
-        val lexeme =
+        val literal =
             when {
-                value is ToonValue.Number -> value.lexeme
-                value is ToonValue.String && isMapKey -> value.value
+                toonValue is ToonValue.Number -> toonValue.literal
+                toonValue is ToonValue.String && isMapKey -> toonValue.value
                 else ->
                     throw KtoonDecodingException.typeMismatch(
                         target,
-                        value::class.simpleName ?: "unknown",
+                        toonValue::class.simpleName ?: "unknown",
                     )
             }
-        val exact = if (matchesNumberGrammar(lexeme)) exactLongOrNull(lexeme) else null
+        val exact = if (matchesNumberGrammar(literal)) exactLongOrNull(literal) else null
         if (exact == null || exact < min || exact > max) {
-            throw KtoonDecodingException("Cannot decode '$lexeme' as $target")
+            throw KtoonDecodingException("Cannot decode '$literal' as $target")
         }
         return exact
     }
@@ -145,18 +145,20 @@ internal class ToonPrimitiveDecoder(
     }
 
     override fun decodeChar(): Char {
-        return when (value) {
+        return when (toonValue) {
             is ToonValue.String -> {
-                if (value.value.length == 1) {
-                    value.value[0]
+                if (toonValue.value.length == 1) {
+                    toonValue.value[0]
                 } else {
-                    throw KtoonDecodingException("Expected single character, got '${value.value}'")
+                    throw KtoonDecodingException(
+                        "Expected single character, got '${toonValue.value}'",
+                    )
                 }
             }
             else ->
                 throw KtoonDecodingException.typeMismatch(
                     "Char",
-                    value::class.simpleName ?: "unknown",
+                    toonValue::class.simpleName ?: "unknown",
                 )
         }
     }
@@ -164,12 +166,12 @@ internal class ToonPrimitiveDecoder(
     override fun decodeString(): String {
         // §4/§7.4: the parser already separated quoted strings from unquoted numbers, booleans,
         // and null. Rendering one of those as text here would hide a mistyped document.
-        return when (value) {
-            is ToonValue.String -> value.value
+        return when (toonValue) {
+            is ToonValue.String -> toonValue.value
             else ->
                 throw KtoonDecodingException.typeMismatch(
                     "String",
-                    value::class.simpleName ?: "unknown",
+                    toonValue::class.simpleName ?: "unknown",
                 )
         }
     }
@@ -185,15 +187,16 @@ internal class ToonPrimitiveDecoder(
 
     private fun decodeHostNumber(): Number {
         return when {
-            value is ToonValue.Number -> value.hostValue
-            value is ToonValue.String && isMapKey ->
-                (if (matchesNumberGrammar(value.value)) parseDecimalDoubleOrNull(value.value)
-                else value.value.toDoubleOrNull())
-                    ?: throw KtoonDecodingException("Cannot parse '${value.value}' as number")
+            toonValue is ToonValue.Number -> toonValue.hostValue
+            toonValue is ToonValue.String && isMapKey ->
+                (if (matchesNumberGrammar(toonValue.value))
+                    parseDecimalDoubleOrNull(toonValue.value)
+                else toonValue.value.toDoubleOrNull())
+                    ?: throw KtoonDecodingException("Cannot parse '${toonValue.value}' as number")
             else ->
                 throw KtoonDecodingException.typeMismatch(
                     "Number",
-                    value::class.simpleName ?: "unknown",
+                    toonValue::class.simpleName ?: "unknown",
                 )
         }
     }
@@ -204,7 +207,7 @@ internal class ToonPrimitiveDecoder(
 
     override fun decodeInline(descriptor: SerialDescriptor): Decoder =
         if (isUnsignedDescriptor(descriptor)) {
-            UnsignedNumberDecoder(value, serializersModule, isMapKey)
+            UnsignedNumberDecoder(toonValue, serializersModule, isMapKey)
         } else {
             super.decodeInline(descriptor)
         }
@@ -212,7 +215,7 @@ internal class ToonPrimitiveDecoder(
     override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
         // A root value reaches this decoder directly, so the shape check that nested values get
         // from createDecoderForStructure has to happen here too.
-        requireShape(descriptor, value)
+        requireShape(descriptor, toonValue)
         return this
     }
 }
@@ -296,7 +299,7 @@ internal class ToonObjectDecoder(
     }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
-        // If currentFieldName is null, we're beginning the root structure itself
+        // Before any field is selected, we're beginning the current object itself
         if (currentFieldName == null) {
             return this
         }
@@ -335,7 +338,7 @@ internal class ToonArrayDecoder(
 
     override fun currentToonValue(): ToonValue {
         // Before any decodeElementIndex call this decoder stands for the whole array.
-        return if (nextElementIndex == 0) value else getCurrentElement()
+        return if (nextElementIndex == 0) value else requireCurrentElement()
     }
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
@@ -376,29 +379,29 @@ internal class ToonArrayDecoder(
 
     override fun decodeInline(descriptor: SerialDescriptor): Decoder =
         if (isUnsignedDescriptor(descriptor)) {
-            UnsignedNumberDecoder(getCurrentElement(), serializersModule)
+            UnsignedNumberDecoder(requireCurrentElement(), serializersModule)
         } else {
             super.decodeInline(descriptor)
         }
 
     private fun <T> decodeCurrentPrimitive(decode: (ToonPrimitiveDecoder) -> T): T {
-        val element = getCurrentElement()
+        val element = requireCurrentElement()
         val decoder = ToonPrimitiveDecoder(element, serializersModule)
         return decode(decoder)
     }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
-        // If nextElementIndex is 0, we're beginning the root array itself
+        // Before any element is selected, we're beginning the current array itself
         if (nextElementIndex == 0) {
             return this
         }
 
-        val element = getCurrentElement()
+        val element = requireCurrentElement()
 
         return createDecoderForStructure(descriptor, element, serializersModule, config, this)
     }
 
-    private fun getCurrentElement(): ToonValue {
+    private fun requireCurrentElement(): ToonValue {
         // nextElementIndex was already incremented by decodeElementIndex
         val index = nextElementIndex - 1
         if (index < 0 || index >= value.elements.size) {
@@ -411,7 +414,7 @@ internal class ToonArrayDecoder(
         // If we haven't started decoding elements yet, we are checking the array itself
         if (nextElementIndex == 0) return true
 
-        val element = getCurrentElement()
+        val element = requireCurrentElement()
         return element != ToonValue.Null
     }
 }

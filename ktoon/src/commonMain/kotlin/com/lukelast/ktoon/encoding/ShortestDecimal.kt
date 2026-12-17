@@ -66,7 +66,7 @@ private fun roundInInterval(
     return ShortestDecimal(digits.coerceIn(lo, hi), decimalExponent)
 }
 
-private const val BASE = 1_000_000_000
+private const val WORD_BASE = 1_000_000_000
 private const val WORD_DIGITS = 9
 private const val TWO_STEP = 29 // 2^29 fits in one word
 private const val FIVE_STEP = 12 // 5^12 fits in one word
@@ -93,8 +93,8 @@ private fun timesWord(input: IntArray, multiplier: Int): IntArray {
     var carry = 0L
     for (i in input.indices) {
         val product = input[i].toLong() * multiplier + carry
-        carry = product / BASE
-        result[i] = (product - carry * BASE).toInt()
+        carry = product / WORD_BASE
+        result[i] = (product - carry * WORD_BASE).toInt()
     }
     result[input.size] = carry.toInt()
     return if (carry == 0L) result.copyOf(input.size) else result
@@ -122,21 +122,21 @@ private class BinaryScale(power: Int) {
         private set
 
     fun expand(factor: Long) {
-        val high = factor / BASE
-        val low = factor - high * BASE
+        val high = factor / WORD_BASE
+        val low = factor - high * WORD_BASE
         var carry = 0L
         var previous = 0
         for (i in scale.indices) {
             val product = low * scale[i] + high * previous + carry
-            carry = product / BASE
-            words[i] = (product - carry * BASE).toInt()
+            carry = product / WORD_BASE
+            words[i] = (product - carry * WORD_BASE).toInt()
             previous = scale[i]
         }
         size = scale.size
         val head = high * previous + carry
         if (head != 0L) {
-            words[size++] = (head % BASE).toInt()
-            if (head >= BASE) words[size++] = (head / BASE).toInt()
+            words[size++] = (head % WORD_BASE).toInt()
+            if (head >= WORD_BASE) words[size++] = (head / WORD_BASE).toInt()
         }
     }
 
@@ -150,8 +150,8 @@ private class BinaryScale(power: Int) {
         var remainder = 0L
         var result = 0L
         for (i in size - 1 downTo skip) {
-            val part = remainder * BASE + words[i]
-            result = result * BASE + part / divisor
+            val part = remainder * WORD_BASE + words[i]
+            result = result * WORD_BASE + part / divisor
             remainder = part % divisor
         }
         hasRemainder = remainder != 0L || (0 until skip).any { words[it] != 0 }

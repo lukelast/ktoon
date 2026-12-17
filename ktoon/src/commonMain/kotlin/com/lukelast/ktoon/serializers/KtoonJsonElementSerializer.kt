@@ -113,7 +113,7 @@ object KtoonJsonElementSerializer : KSerializer<JsonElement> {
             is ToonValue.Boolean -> JsonPrimitive(value)
             // §4: the accepted token carries the exact value, which the host Int/Long/Double may
             // only approximate, so schema-less JSON keeps the literal rather than the host form.
-            is ToonValue.Number -> JsonUnquotedLiteral(lexeme)
+            is ToonValue.Number -> JsonUnquotedLiteral(literal)
             is ToonValue.String -> JsonPrimitive(value)
             is ToonValue.Object -> JsonObject(properties.mapValues { (_, v) -> v.toJsonElement() })
             is ToonValue.Array -> JsonArray(elements.map { it.toJsonElement() })

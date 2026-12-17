@@ -6,10 +6,11 @@ import com.lukelast.ktoon.util.isAsciiDigit
 private const val MAX_LONG_DIGITS = 19
 
 /**
- * §4 number grammar: an unquoted token decodes as a number iff it matches
+ * Checks only the syntax of a §4 number literal: whether the token matches
  * `/^-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?$/i` (ASCII digits only) without forbidden leading
- * zeros. Anything else — `.5`, `1.`, `+5`, `Infinity`, `NaN`, `0x10`, `1_000` — is a string, and
- * this decision MUST NOT be delegated to a wider host parser.
+ * zeros. Anything else — `.5`, `1.`, `+5`, `Infinity`, `NaN`, `0x10`, `1_000` — is not a number
+ * literal, and this decision MUST NOT be delegated to a wider host parser. A match says nothing
+ * about range: `1e400` is a valid literal even though it overflows `Double`.
  */
 @Suppress("CyclomaticComplexMethod", "ReturnCount")
 internal fun matchesNumberGrammar(str: String): Boolean {

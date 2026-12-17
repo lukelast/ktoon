@@ -46,10 +46,10 @@ internal class ToonLinePreprocessor(
 }
 
 /** Classification outside row and entry scopes, after removing any list marker. */
-internal sealed interface LineValue {
-    data class Scalar(val content: String) : LineValue
+internal sealed interface LineClassification {
+    data class Scalar(val content: String) : LineClassification
 
-    data class KeyValue(val keyToken: String, val inlineValue: String) : LineValue
+    data class KeyValue(val keyToken: String, val inlineValueText: String) : LineClassification
 
     data class Header(
         val keyToken: String,
@@ -58,17 +58,17 @@ internal sealed interface LineValue {
         val delimiter: KtoonConfiguration.Delimiter,
         val fields: List<FieldNode>?,
         val inlineArrayText: String,
-    ) : LineValue
+    ) : LineClassification
 }
 
 internal class ToonLineLexer(private val config: KtoonConfiguration, private val lineNumber: Int) {
-    fun classify(content: String): LineValue {
+    fun classify(content: String): LineClassification {
         val colon = findUnquoted(content, ':')
-        if (colon == -1) return LineValue.Scalar(content)
-        val bracket = findUnquoted(content, '[')
-        return if (bracket in 0 until colon) parseHeader(content, bracket)
+        if (colon == -1) return LineClassification.Scalar(content)
+        val bracketStart = findUnquoted(content, '[')
+        return if (bracketStart in 0 until colon) parseHeader(content, bracketStart)
         else
-            LineValue.KeyValue(
+            LineClassification.KeyValue(
                 content.substring(0, colon).trimSpaces(),
                 content.substring(colon + 1).trimSpaces(),
             )
@@ -86,7 +86,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
      * list, and terminating colon.
      */
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
-    private fun parseHeader(content: String, bracketStart: Int): LineValue.Header {
+    private fun parseHeader(content: String, bracketStart: Int): LineClassification.Header {
         val bracketEnd = findUnquoted(content, ']', bracketStart)
         if (bracketEnd == -1) malformed("unclosed bracket segment")
 
@@ -137,8 +137,11 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
                 malformed("unterminated field list")
             }
             val parsed =
-                parseFieldList(content.substring(pos + 1, braceEnd), delimiter.char, depth = 1)
-                    ?: malformed("invalid field list")
+                parseFieldListOrNull(
+                    content.substring(pos + 1, braceEnd),
+                    delimiter.char,
+                    depth = 1,
+                ) ?: malformed("invalid field list")
             fields = parsed
             pos = braceEnd + 1
         }
@@ -162,7 +165,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
             malformed("content after a fields-bearing header's colon")
         }
 
-        return LineValue.Header(keyToken, lengthStr, keyed, delimiter, fields, inline)
+        return LineClassification.Header(keyToken, lengthStr, keyed, delimiter, fields, inline)
     }
 
     /** Finds the unquoted '}' matching the unquoted '{' at [openIndex], or -1. */
@@ -193,7 +196,11 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
      * empty groups, or using a delimiter other than the active one.
      */
     @Suppress("ReturnCount")
-    private fun parseFieldList(content: String, delimiter: Char, depth: Int): List<FieldNode>? {
+    private fun parseFieldListOrNull(
+        content: String,
+        delimiter: Char,
+        depth: Int,
+    ): List<FieldNode>? {
         if (depth > config.maxNestingDepth) {
             throw KtoonParsingException(
                 "Maximum nesting depth of ${config.maxNestingDepth} exceeded",
@@ -202,7 +209,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
         }
         if (content.trimSpaces().isEmpty()) return null
 
-        val entries = splitFieldEntries(content, delimiter) ?: return null
+        val entries = splitFieldEntriesOrNull(content, delimiter) ?: return null
         val nodes = mutableListOf<FieldNode>()
         for (entryRaw in entries) {
             val entry = entryRaw.trimSpaces()
@@ -218,8 +225,11 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
                 val braceEnd = findMatchingBrace(entry, braceStart)
                 if (braceEnd != entry.length - 1) return null
                 val group =
-                    parseFieldList(entry.substring(braceStart + 1, braceEnd), delimiter, depth + 1)
-                        ?: return null
+                    parseFieldListOrNull(
+                        entry.substring(braceStart + 1, braceEnd),
+                        delimiter,
+                        depth + 1,
+                    ) ?: return null
                 nodes.add(FieldNode(nameToken, group))
             }
         }
@@ -231,7 +241,7 @@ internal class ToonLineLexer(private val config: KtoonConfiguration, private val
      * Returns null if quotes and braces are not balanced.
      */
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
-    private fun splitFieldEntries(content: String, delimiter: Char): List<String>? {
+    private fun splitFieldEntriesOrNull(content: String, delimiter: Char): List<String>? {
         val result = mutableListOf<String>()
         var current = StringBuilder()
         var depth = 0

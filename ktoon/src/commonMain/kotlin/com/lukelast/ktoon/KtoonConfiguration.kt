@@ -19,7 +19,9 @@ public const val DEFAULT_MAX_NESTING_DEPTH: Int = 128
  * Configuration for TOON format encoding and decoding.
  *
  * @property strictMode Enable strict validation of TOON format rules (default: true)
- * @property delimiter Delimiter character for array values and tabular format (default: COMMA)
+ * @property delimiter Document delimiter the encoder declares in every header, uses to separate
+ *   values, and quotes strings against (default: COMMA). Decoding ignores it and uses the active
+ *   delimiter declared by each header.
  * @property indentSize Number of spaces per indentation level (default: 2)
  * @property sortFields Enable alphabetical sorting of declared fields by their unquoted serial
  *   names; map entries and polymorphic wrappers keep their order (default: false)
@@ -65,7 +67,11 @@ data class KtoonConfiguration(
 
 /** Builder class for constructing [KtoonConfiguration] instances. */
 class KtoonConfigurationBuilder {
-    /** Delimiter character used to separate values in inline arrays and tabular format. */
+    /**
+     * Document delimiter for encoding (SPEC §11). The encoder declares it in every header, uses it
+     * to separate values in inline arrays and tabular rows, and quotes strings that contain it.
+     * Decoding ignores this setting and uses the active delimiter declared by each header.
+     */
     var delimiter: KtoonConfiguration.Delimiter = KtoonConfiguration.Delimiter.COMMA
 
     /** How many spaces to use for each indentation level. */

@@ -29,7 +29,7 @@ fun <T> runFixtureEncodeTest(
 
     // Deserialize input from JsonElement to typed data class
     val input = fixtureJson.decodeFromJsonElement(deserializer, testCase.input)
-    val ktoon = Ktoon(configuration = testCase.options.toToonConfiguration())
+    val ktoon = Ktoon(configuration = testCase.options.toKtoonConfiguration())
 
     if (testCase.shouldError) {
         // Test expects an error to be thrown
@@ -65,7 +65,7 @@ fun <T> runFixtureDecodeTest(
     serializer: SerializationStrategy<T>,
 ) {
     val testCase = findTestCase(FixtureCategory.DECODE, fixtureName, testName)
-    val ktoon = Ktoon(configuration = testCase.options.toToonConfiguration())
+    val ktoon = Ktoon(configuration = testCase.options.toKtoonConfiguration())
     val toonInput = testCase.input.asString()
 
     if (testCase.shouldError) {
@@ -147,7 +147,7 @@ inline fun <reified T> assertTypedDecode(
     val ktoon =
         Ktoon(
             configuration =
-                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration(),
+                FixtureOptions(strict = strict, indentSize = indentSize).toKtoonConfiguration(),
         )
     assertEquals(fixtureJson.decodeFromString<T>(expectedJson), ktoon.decodeFromString<T>(toon))
 }
@@ -160,7 +160,7 @@ inline fun <reified T> assertTypedDecodeError(
     val ktoon =
         Ktoon(
             configuration =
-                FixtureOptions(strict = strict, indentSize = indentSize).toToonConfiguration(),
+                FixtureOptions(strict = strict, indentSize = indentSize).toKtoonConfiguration(),
         )
     assertFailsWith<KtoonException> { ktoon.decodeFromString<T>(toon) }
 }
@@ -170,6 +170,6 @@ inline fun <reified T> assertTypedEncode(
     inputJson: String,
     delimiter: String = ",",
 ) {
-    val ktoon = Ktoon(configuration = FixtureOptions(delimiter = delimiter).toToonConfiguration())
+    val ktoon = Ktoon(configuration = FixtureOptions(delimiter = delimiter).toKtoonConfiguration())
     assertEquals(expectedToon, ktoon.encodeToString(fixtureJson.decodeFromString<T>(inputJson)))
 }

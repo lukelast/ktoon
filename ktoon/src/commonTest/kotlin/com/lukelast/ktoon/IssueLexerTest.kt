@@ -27,8 +27,8 @@ class IssueLexerTest {
 
     @Test
     fun `a count mismatch reports the declared length as written`() {
-        // The parsed length saturates beyond Long, so the message must quote the document's own
-        // literal, not the saturated host value.
+        // The message quotes the header's own length text, even when the number does not fit the
+        // host type.
         val literal = "99999999999999999999"
         val error =
             assertFailsWith<KtoonException> {

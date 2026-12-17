@@ -29,7 +29,7 @@ class FixtureSweepTest {
         loadEncodeFixtures().flatMap { (file, fixture) ->
             fixture.tests.map { case ->
                 DynamicTest.dynamicTest("$file :: ${case.name}") {
-                    val ktoon = Ktoon(configuration = case.options.toToonConfiguration())
+                    val ktoon = Ktoon(configuration = case.options.toKtoonConfiguration())
                     if (case.shouldError) {
                         assertToonError { ktoon.encodeJsonToToon(case.input) }
                     } else {
@@ -45,7 +45,7 @@ class FixtureSweepTest {
         loadDecodeFixtures().flatMap { (file, fixture) ->
             fixture.tests.map { case ->
                 DynamicTest.dynamicTest("$file :: ${case.name}") {
-                    val ktoon = Ktoon(configuration = case.options.toToonConfiguration())
+                    val ktoon = Ktoon(configuration = case.options.toKtoonConfiguration())
                     if (case.shouldError) {
                         assertToonError { ktoon.decodeToonToJson(case.input.asString()) }
                     } else {

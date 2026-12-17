@@ -23,8 +23,8 @@ internal class ToonMapEncoder(
         config.checkEncoderNesting(nestingDepth)
     }
 
-    override fun beginEntry(index: Int) {
-        if (!isRoot || index > 0) writer.writeNewline()
+    override fun beginEntry(keyElementIndex: Int) {
+        if (!isRoot || keyElementIndex > 0) writer.writeNewline()
         writer.writeIndent(indentLevel)
     }
 

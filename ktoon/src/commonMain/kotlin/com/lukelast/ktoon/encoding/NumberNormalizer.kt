@@ -20,12 +20,12 @@ private const val PLAIN_MAX_POINT = 21
 internal object NumberNormalizer {
 
     fun normalize(value: Double): String =
-        formatBinary(value.toBits(), fractionBits = 52, bias = 1023)
+        formatFloatingPoint(value.toBits(), fractionBits = 52, bias = 1023)
 
     fun normalize(value: Float): String =
-        formatBinary(value.toBits().toLong(), fractionBits = 23, bias = 127)
+        formatFloatingPoint(value.toBits().toLong(), fractionBits = 23, bias = 127)
 
-    private fun formatBinary(bits: Long, fractionBits: Int, bias: Int): String {
+    private fun formatFloatingPoint(bits: Long, fractionBits: Int, bias: Int): String {
         val exponentMask = 2 * bias + 1
         val biasedExponent = (bits ushr fractionBits).toInt() and exponentMask
         val hiddenBit = 1L shl fractionBits
