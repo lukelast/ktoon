@@ -7,9 +7,6 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.encoding.CompositeEncoder
 
-/** §9.5: a keyed tabular object has at least two entries. */
-private const val MIN_KEYED_ENTRIES = 2
-
 /**
  * Starts a structure at the document root (no [key]) or at a field in an object or map. Capture
  * values when we need to choose a table layout or sort fields. Otherwise stream the fields
@@ -64,6 +61,7 @@ internal fun SerialDescriptor.shouldSortFields(config: KtoonConfiguration): Bool
  */
 private fun SerialDescriptor.couldBeKeyed(): Boolean =
     when (kind) {
+        // A map descriptor lists the key and value types regardless of the entry count.
         StructureKind.MAP -> elementsCount >= 2 && getElementDescriptor(1).isObjectLike()
         StructureKind.CLASS,
         StructureKind.OBJECT ->

@@ -55,10 +55,11 @@ class TableSchemaTest {
     }
 
     @Test
-    fun `one row qualifies for an array but one entry cannot form a keyed table`() {
+    fun `tabular arrays need one row and keyed tables need two entries`() {
         val row = capturedObject("a")
         assertNotNull(detectTabularSchema(listOf(row)))
         assertNull(detectKeyedSchema(listOf("only" to row)))
+        assertNotNull(detectKeyedSchema(listOf("first" to row, "second" to row)))
     }
 
     @Test

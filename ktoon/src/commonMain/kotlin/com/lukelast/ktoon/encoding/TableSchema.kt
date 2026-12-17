@@ -1,5 +1,8 @@
 package com.lukelast.ktoon.encoding
 
+/** §9.5 requires at least two entries when encoding a keyed table. */
+internal const val MIN_KEYED_ENTRIES = 2
+
 /** Columns in the first row's field order, including any nested groups. */
 internal typealias TableSchema = List<TableColumn>
 
@@ -14,10 +17,10 @@ internal fun detectTabularSchema(elements: List<CapturedElement>): TableSchema? 
     return detectColumns(objects)
 }
 
-/** §9.5: a keyed table needs at least two entries with the same non-empty schema. */
+/** §9.5: keyed table entries must share a non-empty schema. */
 @Suppress("ReturnCount")
 internal fun detectKeyedSchema(entries: List<Pair<String, CapturedElement>>): TableSchema? {
-    if (entries.size < 2) return null
+    if (entries.size < MIN_KEYED_ENTRIES) return null
     val objects = entries.map { (_, value) ->
         (value as? CapturedElement.Object)?.entries ?: return null
     }
