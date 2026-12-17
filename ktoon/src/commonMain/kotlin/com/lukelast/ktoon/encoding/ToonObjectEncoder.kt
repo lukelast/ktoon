@@ -48,10 +48,7 @@ internal class ToonObjectEncoder(
 
     override fun writePrimitive(value: String) {
         val key = currentKey ?: return
-        writer.writeKeyValue(
-            StringQuoting.quote(key, QuotingContext.OBJECT_KEY, config.delimiter.char),
-            value,
-        )
+        writer.writeKeyValue(key, value)
     }
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {

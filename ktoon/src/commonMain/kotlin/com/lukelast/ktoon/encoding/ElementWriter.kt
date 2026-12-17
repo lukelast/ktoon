@@ -16,9 +16,6 @@ internal class ElementWriter(private val writer: ToonWriter) {
         LIST_ITEM,
     }
 
-    private fun quoteKey(value: String) =
-        StringQuoting.quote(value, StringQuoting.QuotingContext.OBJECT_KEY, config.delimiter.char)
-
     // ----- objects -----
 
     /**
@@ -47,19 +44,17 @@ internal class ElementWriter(private val writer: ToonWriter) {
         indentLevel: Int,
     ) {
         val columns = detectKeyedSchema(entries)
-        when {
-            columns != null -> writer.writeKeyedTable(name, entries, columns, indentLevel)
-            entries.isEmpty() -> writer.writeKey(quoteKey(name))
-            else -> {
-                writer.writeKey(quoteKey(name))
-                writeNestedFields(entries, indentLevel, firstInline = false)
-            }
+        if (columns != null) {
+            writer.writeKeyedTable(name, entries, columns, indentLevel)
+        } else {
+            writer.writeKey(name)
+            writeNestedFields(entries, indentLevel, firstInline = false)
         }
     }
 
     private fun writeField(name: String, element: EncodedElement, indentLevel: Int) {
         when (element) {
-            is EncodedElement.Primitive -> writer.writeKeyValue(quoteKey(name), element.value)
+            is EncodedElement.Primitive -> writer.writeKeyValue(name, element.value)
             is EncodedElement.NestedArray ->
                 writeArray(name, element.elements, indentLevel, ArrayPosition.FIELD)
             is EncodedElement.Structure -> writeObjectField(name, element.entries, indentLevel)
@@ -113,11 +108,8 @@ internal class ElementWriter(private val writer: ToonWriter) {
     private fun writeEmptyArray(key: String?, position: ArrayPosition) {
         when (position) {
             // §9.1: canonical empty-array forms
-            ArrayPosition.FIELD -> {
-                writer.writeKey(quoteKey(checkNotNull(key) { "FIELD arrays are always keyed" }))
-                writer.writeSpace()
-                writer.write("[]")
-            }
+            ArrayPosition.FIELD ->
+                writer.writeKeyValue(checkNotNull(key) { "FIELD arrays are always keyed" }, "[]")
             ArrayPosition.ROOT -> writer.write("[]")
             // §9.2/§9.4: encoders still emit the legacy form in list-item position
             ArrayPosition.LIST_ITEM -> writeArrayHeader(null, 0)
@@ -164,7 +156,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
     private fun writeArrayHeader(key: String?, size: Int) {
         val delim = config.delimiter.char
         if (key != null) {
-            writer.writeArrayHeader(quoteKey(key), size, delim)
+            writer.writeArrayHeader(key, size, delim)
         } else {
             writer.write('[')
             writer.write(size)

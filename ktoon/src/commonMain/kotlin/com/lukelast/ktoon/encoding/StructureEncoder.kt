@@ -41,15 +41,7 @@ internal fun CompositeEncoder.beginToonStructure(
                 else output.writeObjectField(key, entries, indentLevel)
             }
         else -> {
-            if (key != null) {
-                val quotedKey =
-                    StringQuoting.quote(
-                        key,
-                        StringQuoting.QuotingContext.OBJECT_KEY,
-                        config.delimiter.char,
-                    )
-                writer.writeKey(quotedKey)
-            }
+            if (key != null) writer.writeKey(key)
             val fieldIndent = if (isRoot) 0 else indentLevel + 1
             if (isMap) {
                 ToonMapEncoder(writer, serializersModule, fieldIndent, depth, isRoot)

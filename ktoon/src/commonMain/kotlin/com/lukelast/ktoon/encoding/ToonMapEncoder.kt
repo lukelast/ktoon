@@ -28,12 +28,7 @@ internal class ToonMapEncoder(
         writer.writeIndent(indentLevel)
     }
 
-    override fun writeMapValue(key: String, value: String) {
-        writer.writeKeyValue(
-            StringQuoting.quote(key, QuotingContext.OBJECT_KEY, config.delimiter.char),
-            value,
-        )
-    }
+    override fun writeMapValue(key: String, value: String) = writer.writeKeyValue(key, value)
 
     override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder =
         beginToonStructure(descriptor, writer, depth + 1, key, indentLevel)

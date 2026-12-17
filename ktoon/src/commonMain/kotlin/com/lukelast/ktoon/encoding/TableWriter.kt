@@ -26,8 +26,7 @@ internal fun ToonWriter.writeKeyedTable(
     entries.forEach { (entryKey, value) ->
         writeNewline()
         writeIndent(indentLevel + 1)
-        writeTableKey(entryKey)
-        write(':')
+        writeKey(entryKey)
         writeSpace()
         writeRowCells((value as EncodedElement.Structure).entries, columns)
     }
@@ -39,7 +38,7 @@ private fun ToonWriter.writeTableHeader(
     columns: TableSchema,
     keyed: Boolean,
 ) {
-    if (key != null) writeTableKey(key)
+    if (key != null) writeKeyToken(key)
     write('[')
     write(size)
     if (keyed) write(':')
@@ -49,14 +48,10 @@ private fun ToonWriter.writeTableHeader(
     write("}:")
 }
 
-private fun ToonWriter.writeTableKey(key: String) {
-    write(StringQuoting.quote(key, StringQuoting.QuotingContext.OBJECT_KEY, config.delimiter.char))
-}
-
 private fun ToonWriter.writeTableColumns(columns: TableSchema) {
     columns.forEachIndexed { index, column ->
         if (index > 0) writeDelimiter()
-        writeTableKey(column.name)
+        writeKeyToken(column.name)
         if (column.children != null) {
             write('{')
             writeTableColumns(column.children)
