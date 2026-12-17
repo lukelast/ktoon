@@ -5,8 +5,6 @@ package com.lukelast.ktoon.encoding
  * tabular (with nested field groups), list, or keyed tabular.
  */
 internal class ElementWriter(private val writer: ToonWriter) {
-    private val config = writer.config
-
     /** The position a value occupies, which constrains the forms available to it (§9, §10). */
     enum class ArrayPosition {
         ROOT,
@@ -112,12 +110,12 @@ internal class ElementWriter(private val writer: ToonWriter) {
                 writer.writeKeyValue(checkNotNull(key) { "FIELD arrays are always keyed" }, "[]")
             ArrayPosition.ROOT -> writer.write("[]")
             // §9.2/§9.4: encoders still emit the legacy form in list-item position
-            ArrayPosition.LIST_ITEM -> writeArrayHeader(null, 0)
+            ArrayPosition.LIST_ITEM -> writer.writeArrayHeader(null, 0)
         }
     }
 
     private fun writeInline(key: String?, elements: List<EncodedElement>) {
-        writeArrayHeader(key, elements.size)
+        writer.writeArrayHeader(key, elements.size)
         writer.writeSpace()
         elements.forEachIndexed { i, e ->
             writer.write((e as EncodedElement.Primitive).value)
@@ -126,7 +124,7 @@ internal class ElementWriter(private val writer: ToonWriter) {
     }
 
     private fun writeListArray(key: String?, elements: List<EncodedElement>, indentLevel: Int) {
-        writeArrayHeader(key, elements.size)
+        writer.writeArrayHeader(key, elements.size)
         elements.forEach { writeListItem(it, indentLevel + 1) }
     }
 
@@ -150,18 +148,6 @@ internal class ElementWriter(private val writer: ToonWriter) {
                 writer.writeSpace()
                 writeArray(null, element.elements, indentLevel, ArrayPosition.LIST_ITEM)
             }
-        }
-    }
-
-    private fun writeArrayHeader(key: String?, size: Int) {
-        val delim = config.delimiter.char
-        if (key != null) {
-            writer.writeArrayHeader(key, size, delim)
-        } else {
-            writer.write('[')
-            writer.write(size)
-            if (delim != ',') writer.write(delim)
-            writer.write("]:")
         }
     }
 }

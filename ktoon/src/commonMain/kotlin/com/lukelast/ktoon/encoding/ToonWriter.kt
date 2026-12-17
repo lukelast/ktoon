@@ -84,15 +84,6 @@ internal class ToonWriter(val config: KtoonConfiguration) {
         write('-')
     }
 
-    fun writeArrayHeader(key: String, length: Int, delimiter: Char) {
-        writeKeyToken(key)
-        write('[')
-        write(length)
-        if (delimiter != ',') write(delimiter)
-        write(']')
-        write(':')
-    }
-
     override fun toString(): String = array.concatToString(0, size)
 
     private inline fun ensureAdditionalCapacity(expected: Int) {

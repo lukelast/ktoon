@@ -7,7 +7,7 @@ internal fun ToonWriter.writeTabularArray(
     columns: TableSchema,
     indentLevel: Int,
 ) {
-    writeTableHeader(key, elements.size, columns, keyed = false)
+    writeArrayHeader(key, elements.size, columns)
     elements.forEach { element ->
         writeNewline()
         writeIndent(indentLevel + 1)
@@ -22,41 +22,13 @@ internal fun ToonWriter.writeKeyedTable(
     columns: TableSchema,
     indentLevel: Int,
 ) {
-    writeTableHeader(key, entries.size, columns, keyed = true)
+    writeKeyedHeader(key, entries.size, columns)
     entries.forEach { (entryKey, value) ->
         writeNewline()
         writeIndent(indentLevel + 1)
         writeKey(entryKey)
         writeSpace()
         writeRowCells((value as EncodedElement.Structure).entries, columns)
-    }
-}
-
-private fun ToonWriter.writeTableHeader(
-    key: String?,
-    size: Int,
-    columns: TableSchema,
-    keyed: Boolean,
-) {
-    if (key != null) writeKeyToken(key)
-    write('[')
-    write(size)
-    if (keyed) write(':')
-    if (config.delimiter.char != ',') writeDelimiter()
-    write("]{")
-    writeTableColumns(columns)
-    write("}:")
-}
-
-private fun ToonWriter.writeTableColumns(columns: TableSchema) {
-    columns.forEachIndexed { index, column ->
-        if (index > 0) writeDelimiter()
-        writeKeyToken(column.name)
-        if (column.children != null) {
-            write('{')
-            writeTableColumns(column.children)
-            write('}')
-        }
     }
 }
 
