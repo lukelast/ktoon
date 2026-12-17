@@ -24,6 +24,7 @@ instancio-junit = { module = "org.instancio:instancio-junit", version.ref = "ins
 instancio-core = { module = "org.instancio:instancio-core", version.ref = "instancio" }
 jtoon = { module = "dev.toonformat:jtoon", version = "3.0.2" }
 kotlinToon = { module = "br.com.vexpera:kotlin-toon", version = "1.0.1" }
+jsonIo = { module = "com.cedarsoftware:json-io", version = "4.119.0" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

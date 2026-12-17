@@ -61,10 +61,10 @@ registerBenchmark("stress") {
 }
 
 registerBenchmark("compare") {
-    description = "Compare ktoon, JToon and Kotlin-TOON."
+    description = "Compare ktoon against other serialization libraries."
     mustRunAfter("smokeBenchmark", "devBenchmark", "stressBenchmark")
     args("ComparisonBenchmark", "-f", "3")
-    args("-wi", "4", "-w", "2s", "-i", "10", "-r", "6s")
+    args("-wi", "4", "-w", "1s", "-i", "5", "-r", "1s")
 }
 
 // Keep the plugin's default benchmark command limited to the dev suite.
@@ -84,4 +84,5 @@ dependencies {
     // For performance comparison.
     implementation(libs.jtoon)
     implementation(libs.kotlinToon)
+    implementation(libs.jsonIo)
 }

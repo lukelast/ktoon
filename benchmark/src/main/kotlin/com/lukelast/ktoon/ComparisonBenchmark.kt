@@ -1,6 +1,7 @@
 package com.lukelast.ktoon
 
 import br.com.vexpera.ktoon.Toon
+import com.cedarsoftware.io.JsonIo
 import dev.toonformat.jtoon.JToon
 import kotlinx.benchmark.Benchmark
 import kotlinx.benchmark.BenchmarkMode
@@ -11,6 +12,7 @@ import kotlinx.benchmark.Scope
 import kotlinx.benchmark.Setup
 import kotlinx.benchmark.State
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.instancio.Instancio
 import org.instancio.settings.Keys
 
@@ -27,6 +29,7 @@ open class ComparisonBenchmark {
     private lateinit var data: BenchmarkData
     private lateinit var mapData: Map<String, Any>
     private val ktoon = Ktoon.Default
+    private val json = Json.Default
 
     @Setup
     fun setup() {
@@ -46,6 +49,8 @@ open class ComparisonBenchmark {
         check(ktoon.decodeFromString<BenchmarkData>(benchmarkKtoon()) == data)
         check(ktoon.decodeFromString<BenchmarkData>(benchmarkJtoon()) == data)
         check(ktoon.decodeFromString<BenchmarkData>(benchmarkToonKotlin()) == data)
+        check(ktoon.decodeFromString<BenchmarkData>(benchmarkJsonIo()) == data)
+        check(json.decodeFromString<BenchmarkData>(benchmarkKotlinxJson()) == data)
     }
 
     @Benchmark
@@ -61,6 +66,16 @@ open class ComparisonBenchmark {
     @Benchmark
     fun benchmarkToonKotlin(): String {
         return Toon.encode(mapData)
+    }
+
+    @Benchmark
+    fun benchmarkJsonIo(): String {
+        return JsonIo.toToon(data)
+    }
+
+    @Benchmark
+    fun benchmarkKotlinxJson(): String {
+        return json.encodeToString(data)
     }
 }
 
