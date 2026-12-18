@@ -1,102 +1,151 @@
-# ktoon
-[![Maven Central](https://img.shields.io/maven-central/v/com.lukelast.ktoon/ktoon)](https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon)
-[![.github/workflows/gradle.yml](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml/badge.svg)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
-[![SPEC v4.4.0](https://img.shields.io/badge/ToonSpec-v4.4.0-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
-![Kotlin](https://img.shields.io/badge/Java-21+-yellow?logo=java)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+# <img src="docs/mark.svg" alt="" width="32" height="32" align="absmiddle"> ktoon
 
-Kotlin serializer for TOON (Token-Oriented Object Notation).
+[![Maven Central](https://img.shields.io/maven-central/v/com.lukelast.ktoon/ktoon)](https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/versions)
+[![Build](https://img.shields.io/github/actions/workflow/status/lukelast/ktoon/gradle.yml?branch=main&label=Build)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
+[![Built with Kotlin 2.4.21](https://img.shields.io/badge/Built_with_Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
+![Java 21+ recommended](https://img.shields.io/badge/Java-21%2B_recommended-3572A5?logo=openjdk&logoColor=white)
+[![TOON spec 4.4.0](https://img.shields.io/badge/TOON_spec-4.4.0-6533df)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-To learn about the TOON format and why you should use it read the official website:
-- https://toonformat.dev/
-- TOON specification: https://github.com/toon-format/spec.
+**[TOON](https://toonformat.dev/) for Kotlin Multiplatform.**
 
+Send structured data to LLMs using fewer tokens than JSON. When records share the same fields,
+TOON writes the field names once for the whole table. ktoon uses `kotlinx.serialization` to
+encode your existing `@Serializable` classes directly into TOON.
 
-## Features
+[**See Kotlin, JSON and TOON side by side**](https://lukelast.github.io/ktoon/)
 
-- **TOON 4.4** - Supports tabular arrays, nested field groups, keyed tables, comments, and all three delimiters. Tested against the official fixture suite.
-- **Kotlin Multiplatform** - Supports JVM, Android, JavaScript, WebAssembly, and native targets (iOS, macOS, Linux, Windows).
-- **Maven Central** - Published to Maven Central for easy dependency management with Gradle and Maven.
-- **Fully Featured**
-    - Encode Kotlin data classes to TOON
-    - Decode TOON to Kotlin data classes
-    - Convert JSON to TOON and TOON to JSON
-- **Minimal Dependencies** - Only depends on kotlinx.serialization, no additional runtime dependencies.
-- **High Performance** - CharArray-based encoding optimized for minimal allocations and fast string operations.
-- **Flexible Configuration** - Configurable delimiter, indent size, strict mode, field sorting, and default encoding.
+## Quick start
 
-## Add to your project (Maven Central)
+Enable the [Kotlin serialization plugin](https://github.com/Kotlin/kotlinx.serialization#setup)
+and add ktoon from Maven Central to your `build.gradle.kts`. For JVM projects, we recommend Java 21 or newer.
 
-Using the Gradle Kotlin DSL:
 ```kotlin
-// build.gradle.kts
 dependencies {
-    implementation("com.lukelast.ktoon:ktoon:VERSION")
+    implementation("com.lukelast.ktoon:ktoon:6.0.0")
 }
 ```
 
-Using Gradle Version Catalog:
-```toml
-# gradle/libs.versions.toml
-[versions]
-ktoon = "VERSION"
+[Other installation options](#other-installation-options) include Kotlin Multiplatform, Gradle version catalogs and Maven.
 
-[libraries]
-ktoon = { module = "com.lukelast.ktoon:ktoon", version.ref = "ktoon" }
-```
-```kotlin
-// build.gradle.kts
-dependencies {
-    implementation(libs.ktoon)
-}
-```
+### Encode and decode a list
 
-For multiplatform projects:
-```kotlin
-// build.gradle.kts
-kotlin {
-    sourceSets {
-        commonMain.dependencies {
-            implementation("com.lukelast.ktoon:ktoon:VERSION")
-        }
-    }
-}
-```
-
-Using Maven:
-```xml
-<!-- pom.xml -->
-<dependency>
-    <groupId>com.lukelast.ktoon</groupId>
-    <artifactId>ktoon-jvm</artifactId>
-    <version>VERSION</version>
-</dependency>
-```
-
-## Basic usage
 ```kotlin
 import com.lukelast.ktoon.Ktoon
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class User(val id: Int, val name: String)
+data class User(val id: Int, val name: String, val role: String)
 
 fun main() {
-    val encoded = Ktoon.Default.encodeToString(User(1, "Alice"))
-    println(encoded)
-    // id: 1
-    // name: Alice
+    val users = listOf(
+        User(1, "Ada", "admin"),
+        User(2, "Lin", "editor"),
+        User(3, "Kai", "viewer"),
+        User(4, "Mia", "editor")
+    )
 
-    val decoded: User = Ktoon.Default.decodeFromString(encoded)
+    val toon = Ktoon.Default.encodeToString(users)
+    println(toon)
+
+    val decoded: List<User> = Ktoon.Default.decodeFromString(toon)
+    check(decoded == users)
 }
 ```
 
+TOON (Token-Oriented Object Notation) writes the field names once for the whole table.
+Each row contains just the values.
+
+```text
+[4]{id,name,role}:
+  1,Ada,admin
+  2,Lin,editor
+  3,Kai,viewer
+  4,Mia,editor
+```
+
+### Convert JSON without a data class
+
+`encodeJsonToToon` accepts a JSON string or a `JsonElement`. `decodeToonToJson` returns a `JsonElement`.
+
+```kotlin
+val json = """{"id":1,"name":"Ada","role":"admin"}"""
+val toon = Ktoon.Default.encodeJsonToToon(json)
+val user = Ktoon.Default.decodeToonToJson(toon)
+```
+
+## Why ktoon?
+
+- **Kotlin Multiplatform.** Share code across JVM, Android, JavaScript, WebAssembly, iOS, macOS, Linux and Windows.
+- **Minimal dependencies.** Beyond the Kotlin standard library, ktoon depends only on `kotlinx.serialization`.
+- **Fast encoding.** See how the development build handles nested objects, lists and tables in the [JVM benchmark](DEV.md#encoding-performance).
+- **Configurable output.** Choose commas, tabs or pipes, adjust indentation and control whether to include default values.
+
+## Other installation options
+
+<details>
+<summary>Kotlin Multiplatform</summary>
+
+Add ktoon to the shared source set in `build.gradle.kts`.
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("com.lukelast.ktoon:ktoon:6.0.0")
+        }
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Gradle version catalog</summary>
+
+In `gradle/libs.versions.toml`, add the version and library alias.
+
+```toml
+[versions]
+ktoon = "6.0.0"
+
+[libraries]
+ktoon = { module = "com.lukelast.ktoon:ktoon", version.ref = "ktoon" }
+```
+
+Use the alias in `build.gradle.kts`.
+
+```kotlin
+dependencies {
+    implementation(libs.ktoon)
+}
+```
+
+</details>
+
+<details>
+<summary>Maven (JVM)</summary>
+
+Add the JVM artifact to the dependencies in `pom.xml`.
+
+```xml
+<dependency>
+    <groupId>com.lukelast.ktoon</groupId>
+    <artifactId>ktoon-jvm</artifactId>
+    <version>6.0.0</version>
+</dependency>
+```
+
+</details>
+
 ## Spec conformance notes
 
-ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
+The `main` branch targets [TOON 4.4](SPEC.md). The [6.0.0 release](https://github.com/lukelast/ktoon/releases/tag/6.0.0)
+targets TOON 4.1.1. The [test suite](ktoon/src/jvmTest/kotlin/com/lukelast/ktoon/fixtures/)
+checks encoding and decoding against the official fixtures, including tabular arrays,
+nested field groups, keyed tables and comments.
 
-- `strictMode = false` allows only the [five recoveries in §14.4](SPEC.md#144-non-strict-recoveries).
+- Decoding is strict by default. `strictMode = false` allows only the [five recoveries in §14.4](SPEC.md#144-non-strict-recoveries).
 - `sortFields = true` breaks the spec’s field order rule by sorting declared fields alphabetically by their
   unquoted serial names. Map entries and polymorphic wrappers keep their order.
 - `maxNestingDepth` limits encoding and decoding to 128 nested containers by default.
@@ -105,13 +154,9 @@ ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 - A custom serializer must write what its descriptor declares. One that declares a primitive but
   writes an object or a list fails with a `KtoonEncodingException` inside a list or table.
 
-## Dependencies
-
-* This library is built to target Java 21+.
-* You need kotlinx serialization which requires a build plugin.
-  * https://github.com/Kotlin/kotlinx.serialization
-
 ## Demos
+
+Both demos print the same company data as JSON and TOON. The JVM demo also shows a keyed table with nested fields.
 
 | Demo | Run from the project root |
 |---|---|
@@ -119,19 +164,4 @@ ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 | [Multiplatform](demo-kmp/) (JVM) | `./gradlew :demo-kmp:jvmRun` |
 | [Multiplatform](demo-kmp/) (Node.js) | `./gradlew :demo-kmp:jsNodeDevelopmentRun` |
 
-Both demos print JSON and the following TOON.
-
-```text
-name: Tech Corp
-employees[5]{id,name,role}:
-  1,Alice,admin
-  2,Bob,user
-  3,Charlie,user
-  4,Dana,user
-  5,Eve,guest
-```
-
-The JVM-only demo also shows a keyed table with nested fields.
-
-## Development
-See the [development guide](DEV.md) for how to do development.
+See the [development guide](DEV.md) for build, test and benchmark commands.
