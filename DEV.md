@@ -1,6 +1,6 @@
 # Development Guide
 
-Use the Gradle wrapper (`./gradlew`) and JDK 17+.
+Use the Gradle wrapper (`./gradlew`) and latest LTS JDK.
 
 ## Project Structure
 

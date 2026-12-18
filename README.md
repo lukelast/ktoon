@@ -3,7 +3,7 @@
 [![.github/workflows/gradle.yml](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml/badge.svg)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
 [![SPEC v4.4.0](https://img.shields.io/badge/ToonSpec-v4.4.0-fef3c0?labelColor=1b1b1f)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
-![Kotlin](https://img.shields.io/badge/Java-17+-yellow?logo=java)
+![Kotlin](https://img.shields.io/badge/Java-21+-yellow?logo=java)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Kotlin serializer for TOON (Token-Oriented Object Notation).
@@ -102,10 +102,12 @@ ktoon targets [TOON 4.4](SPEC.md) and decodes strictly by default.
 - `maxNestingDepth` limits encoding and decoding to 128 nested containers by default.
 - JSON conversion preserves numeric literals beyond `Long` precision. The decoder treats numbers
   that overflow `Double` as strings. Tiny floating-point values can round to zero.
+- A custom serializer must write what its descriptor declares. One that declares a primitive but
+  writes an object or a list fails with a `KtoonEncodingException` inside a list or table.
 
 ## Dependencies
 
-* This library is built to target Java 17.
+* This library is built to target Java 21+.
 * You need kotlinx serialization which requires a build plugin.
   * https://github.com/Kotlin/kotlinx.serialization
 
