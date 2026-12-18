@@ -21,7 +21,7 @@ and add ktoon from Maven Central to your `build.gradle.kts`. JVM projects need J
 
 ```kotlin
 dependencies {
-    implementation("com.lukelast.ktoon:ktoon:6.0.0")
+    implementation("com.lukelast.ktoon:ktoon:7.0.0")
 }
 ```
 
@@ -77,7 +77,7 @@ val user = Ktoon.Default.decodeToonToJson(toon)
 
 - **Kotlin Multiplatform.** Share code across JVM, Android, JavaScript, WebAssembly, iOS, macOS, Linux and Windows.
 - **Minimal dependencies.** Beyond the Kotlin standard library, ktoon depends only on `kotlinx.serialization`.
-- **Fast encoding.** See how the development build handles nested objects, lists and tables in the [JVM benchmark](https://lukelast.github.io/ktoon/benchmarks.html).
+- **Fast encoding.** See how ktoon handles nested objects, lists and tables in the [JVM benchmark](https://lukelast.github.io/ktoon/benchmarks.html).
 - **Configurable output.** Choose commas, tabs or pipes, adjust indentation and control whether to include default values.
 
 ## Other installation options
@@ -91,7 +91,7 @@ Add ktoon to the shared source set in `build.gradle.kts`.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("com.lukelast.ktoon:ktoon:6.0.0")
+            implementation("com.lukelast.ktoon:ktoon:7.0.0")
         }
     }
 }
@@ -106,7 +106,7 @@ In `gradle/libs.versions.toml`, add the version and library alias.
 
 ```toml
 [versions]
-ktoon = "6.0.0"
+ktoon = "7.0.0"
 
 [libraries]
 ktoon = { module = "com.lukelast.ktoon:ktoon", version.ref = "ktoon" }
@@ -131,7 +131,7 @@ Add the JVM artifact to the dependencies in `pom.xml`.
 <dependency>
     <groupId>com.lukelast.ktoon</groupId>
     <artifactId>ktoon-jvm</artifactId>
-    <version>6.0.0</version>
+    <version>7.0.0</version>
 </dependency>
 ```
 
@@ -139,8 +139,8 @@ Add the JVM artifact to the dependencies in `pom.xml`.
 
 ## Spec conformance notes
 
-The `main` branch targets [TOON 4.4](SPEC.md). The [6.0.0 release](https://github.com/lukelast/ktoon/releases/tag/6.0.0)
-targets TOON 4.1.1. The [test suite](ktoon/src/jvmTest/kotlin/com/lukelast/ktoon/fixtures/)
+[ktoon 7.0.0](https://github.com/lukelast/ktoon/releases/tag/7.0.0) targets [TOON 4.4](SPEC.md).
+The [test suite](ktoon/src/jvmTest/kotlin/com/lukelast/ktoon/fixtures/)
 checks encoding and decoding against the official fixtures, including tabular arrays,
 nested field groups, keyed tables and comments.
 
