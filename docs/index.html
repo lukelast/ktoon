@@ -74,7 +74,7 @@
               <button class="copy" type="button" aria-label="Copy input" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
             </div>
             <pre id="kotlin"><code><b>val</b> users = <i>listOf</i>(
-    User(<em>1</em>, <span class="string">"Ada"</span>, <span class="string">"admin"</span>),
+    User(<em>1</em>, <span class="string">"Lana"</span>, <span class="string">"admin"</span>),
     User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>),
     User(<em>3</em>, <span class="string">"Kai"</span>, <span class="string">"viewer"</span>),
     User(<em>4</em>, <span class="string">"Mia"</span>, <span class="string">"editor"</span>)
@@ -82,7 +82,7 @@
 
 Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
             <pre id="json" aria-hidden="true"><code>[
-  {"id":<em>1</em>,"name":<span class="string">"Ada"</span>,"role":<span class="string">"admin"</span>},
+  {"id":<em>1</em>,"name":<span class="string">"Lana"</span>,"role":<span class="string">"admin"</span>},
   {"id":<em>2</em>,"name":<span class="string">"Lin"</span>,"role":<span class="string">"editor"</span>},
   {"id":<em>3</em>,"name":<span class="string">"Kai"</span>,"role":<span class="string">"viewer"</span>},
   {"id":<em>4</em>,"name":<span class="string">"Mia"</span>,"role":<span class="string">"editor"</span>}
@@ -98,11 +98,11 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
               <button class="copy" type="button" aria-label="Copy TOON" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
             </div>
             <pre><code>[<em>4</em>]{<i>id</i>,<i>name</i>,<i>role</i>}:
-  <em>1</em>,<span class="string">Ada</span>,<span class="string">admin</span>
+  <em>1</em>,<span class="string">Lana</span>,<span class="string">admin</span>
   <em>2</em>,<span class="string">Lin</span>,<span class="string">editor</span>
   <em>3</em>,<span class="string">Kai</span>,<span class="string">viewer</span>
   <em>4</em>,<span class="string">Mia</span>,<span class="string">editor</span></code></pre>
-            <p class="size"><strong>77 characters</strong> vs. 152 in minified JSON</p>
+            <p class="size"><strong>78 characters</strong> vs. 153 in minified JSON</p>
           </div>
         </div>
         <p class="caption">
@@ -162,7 +162,7 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
 
 <b>fun</b> <i>main</i>() {
     <b>val</b> rows = <i>listOf</i>(
-        User(<em>1</em>, <span class="string">"Ada"</span>, <span class="string">"admin"</span>),
+        User(<em>1</em>, <span class="string">"Lana"</span>, <span class="string">"admin"</span>),
         User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>)
     )
     <b>val</b> toon = Ktoon.Default

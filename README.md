@@ -38,7 +38,7 @@ data class User(val id: Int, val name: String, val role: String)
 
 fun main() {
     val users = listOf(
-        User(1, "Ada", "admin"),
+        User(1, "Lana", "admin"),
         User(2, "Lin", "editor"),
         User(3, "Kai", "viewer"),
         User(4, "Mia", "editor")
@@ -57,7 +57,7 @@ Each row contains just the values.
 
 ```text
 [4]{id,name,role}:
-  1,Ada,admin
+  1,Lana,admin
   2,Lin,editor
   3,Kai,viewer
   4,Mia,editor
@@ -68,7 +68,7 @@ Each row contains just the values.
 `encodeJsonToToon` accepts a JSON string or a `JsonElement`. `decodeToonToJson` returns a `JsonElement`.
 
 ```kotlin
-val json = """{"id":1,"name":"Ada","role":"admin"}"""
+val json = """{"id":1,"name":"Lana","role":"admin"}"""
 val toon = Ktoon.Default.encodeJsonToToon(json)
 val user = Ktoon.Default.decodeToonToJson(toon)
 ```
