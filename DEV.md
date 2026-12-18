@@ -1,6 +1,7 @@
 # Development Guide
 
-Use the Gradle wrapper (`./gradlew`) and latest LTS JDK.
+Use the Gradle wrapper (`./gradlew`). It tells you if your JDK is too old to build the project.
+Java versions are set in [libs.versions.toml](gradle/libs.versions.toml) and, for CI, [.java-version](.java-version).
 
 ## Project Structure
 

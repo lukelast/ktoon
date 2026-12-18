@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.ktfmt)
 }
 
+// A minimum instead of a toolchain, so the build runs on whichever newer JDK is installed.
+val minBuildJdk = JavaVersion.toVersion(libs.versions.java.build.get())
+
+require(JavaVersion.current() >= minBuildJdk) {
+    "ktoon needs JDK $minBuildJdk or newer to build, but Gradle is running on ${JavaVersion.current()}."
+}
+
 repositories { mavenCentral() }
 
 ktfmt { kotlinLangStyle() }

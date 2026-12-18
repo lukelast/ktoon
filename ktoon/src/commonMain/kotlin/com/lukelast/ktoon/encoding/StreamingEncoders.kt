@@ -16,6 +16,12 @@ private fun rejectStructure(descriptor: SerialDescriptor): Nothing =
             "its serializer's descriptor declares a primitive value",
     )
 
+/** The header already promises objects, so a bare value would not parse as one of them. */
+private fun rejectPrimitive(): Nothing =
+    throw KtoonEncodingException(
+        "Cannot write a primitive value here: its serializer's descriptor declares an object",
+    )
+
 /**
  * Streams a known-size inline primitive array directly into [ToonWriter] after its header has been
  * emitted, avoiding any intermediate capture list or wrapper objects.
@@ -169,8 +175,7 @@ internal class StreamingKeyedTableEncoder(
 
     private val rowEncoder = StreamingTableRowEncoder(writer, serializersModule)
 
-    override fun writeMapValue(key: String, valueToken: String) =
-        error("Unexpected primitive value in static keyed table")
+    override fun writeMapValue(key: String, valueToken: String) = rejectPrimitive()
 
     override fun beginMapValue(key: String, descriptor: SerialDescriptor): CompositeEncoder {
         writer.writeNewlineAndIndent(rowIndentLevel)
@@ -200,8 +205,7 @@ internal class StreamingListArrayEncoder(
             firstFieldInline = true,
         )
 
-    override fun writePrimitive(value: String) =
-        error("Unexpected primitive element in static list-form object array")
+    override fun writePrimitive(value: String) = rejectPrimitive()
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         writer.writeNewlineAndIndent(itemIndentLevel)

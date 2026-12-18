@@ -1,4 +1,8 @@
 [versions]
+# Oldest Java that can run the published JVM library, and oldest JDK that can build this project.
+# CI's JDK is in .java-version.
+java-runtime = "17"
+java-build = "21"
 kotlin = "2.4.21"
 kotlin-serialization = "1.13.0"
 junit = "6.1.3"

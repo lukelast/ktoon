@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ktoon — TOON for Kotlin Multiplatform</title>
-  <meta name="description" content="Encode Kotlin data classes as compact TOON for LLM prompts. Decode responses into typed objects or convert JSON both ways with kotlinx.serialization.">
+  <meta name="description" content="Send structured data to LLMs using fewer tokens than JSON. Encode Kotlin data classes as compact TOON tables with kotlinx.serialization.">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
@@ -39,7 +39,7 @@
       </svg>
       <div class="wrap">
         <h1 id="title">TOON for Kotlin</h1>
-        <p class="lead">Encode data classes as compact TOON for LLM prompts. Decode replies into Kotlin types with kotlinx.serialization.</p>
+        <p class="lead">Send structured data to LLMs with fewer tokens than JSON. Encode your existing Kotlin data classes directly as TOON.</p>
         <div class="actions">
           <a class="button primary" href="#start">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
           <a class="button" href="https://github.com/lukelast/ktoon">
@@ -73,7 +73,9 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
 ]</code></pre>
           </div>
           <div class="result">
-            <div class="direction"><svg aria-hidden="true"><use href="#arrow"/></svg></div>
+            <svg class="direction" viewBox="0 0 44 28" aria-hidden="true">
+              <path d="M3 14h38M30 3l11 11-11 11"/>
+            </svg>
             <div class="toolbar">
               <svg class="table-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20m-13 0v10m6-10v10"/></svg>
               TOON
@@ -88,7 +90,7 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
           </div>
         </div>
         <p class="caption">
-          TOON writes field names once for the whole table, so repeated records can use fewer tokens.
+          TOON writes the field names once for the whole table instead of repeating them in every row.
           <a href="https://toonformat.dev/">TOON guide <svg aria-hidden="true"><use href="#external"/></svg></a>
         </p>
       </div>
@@ -117,26 +119,23 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
 
     <section id="start" aria-labelledby="start-title">
       <div class="wrap quick">
-        <div>
+        <div class="setup">
           <h2 id="start-title">Quick start</h2>
           <p>Enable the <a href="https://github.com/Kotlin/kotlinx.serialization#setup">Kotlin serialization plugin</a> and add ktoon to your Gradle dependencies. For Multiplatform, use <code>commonMain.dependencies</code>.</p>
-          <p><a href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/versions">View all versions on Maven Central <svg aria-hidden="true"><use href="#external"/></svg></a></p>
-          <p>For JVM projects, we recommend Java 21 or newer.</p>
-          <a href="https://github.com/lukelast/ktoon/tree/main/demo-kmp">Explore the Multiplatform demo <svg aria-hidden="true"><use href="#external"/></svg></a>
-        </div>
-        <div class="snippets">
           <div class="console">
             <div class="toolbar">build.gradle.kts
               <button type="button" class="copy" aria-label="Copy dependency" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
             </div>
-            <pre><code>implementation(<wbr><span class="string">"com.lukelast.ktoon:ktoon:6.0.0"</span>)</code></pre>
+            <pre><code>implementation(<span class="string">"com.lukelast.ktoon:ktoon:6.0.0"</span>)</code></pre>
           </div>
-          <div class="console">
-            <div class="toolbar">Main.kt
-              <button type="button" class="copy" aria-label="Copy Kotlin program" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-            </div>
-            <pre><code><b>import</b> com.lukelast.ktoon.Ktoon
-<b>import</b> kotlinx.serialization.Serializable
+          <p>JVM projects need Java 17 or newer.</p>
+        </div>
+        <div class="console program">
+          <div class="toolbar">Main.kt
+            <button type="button" class="copy" aria-label="Copy Kotlin program" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+          </div>
+          <pre><code><b>import</b> com.lukelast.ktoon.Ktoon
+<b>import</b> kotlinx.serialization.*
 
 <em>@Serializable</em>
 <b>data class</b> User(
@@ -146,21 +145,17 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
 )
 
 <b>fun</b> <i>main</i>() {
-    <b>val</b> users = <i>listOf</i>(
+    <b>val</b> rows = <i>listOf</i>(
         User(<em>1</em>, <span class="string">"Ada"</span>, <span class="string">"admin"</span>),
-        User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>),
-        User(<em>3</em>, <span class="string">"Kai"</span>, <span class="string">"viewer"</span>),
-        User(<em>4</em>, <span class="string">"Mia"</span>, <span class="string">"editor"</span>)
+        User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>)
     )
-    <b>val</b> format = Ktoon.Default
-    <b>val</b> toon = format.<i>encodeToString</i>(users)
-    <i>println</i>(toon)
-
-    <b>val</b> decoded: List&lt;User&gt; =
-        format.<i>decodeFromString</i>(toon)
-    <i>check</i>(decoded == users)
+    <b>val</b> toon = Ktoon.Default
+    <i>println</i>(toon.<i>encodeToString</i>(rows))
 }</code></pre>
-          </div>
+        </div>
+        <div class="resources">
+          <a href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/versions">View all versions on Maven Central <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a href="https://github.com/lukelast/ktoon/tree/main/demo-kmp">Explore the Multiplatform demo <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
       </div>
     </section>

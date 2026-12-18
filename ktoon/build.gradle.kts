@@ -47,7 +47,7 @@ kotlin {
         }
     }
     jvm {
-        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        compilerOptions { jvmTarget.set(JvmTarget.fromTarget(libs.versions.java.runtime.get())) }
         testRuns["test"].executionTask.configure {
             useJUnitPlatform()
             testLogging {

@@ -3,7 +3,6 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.lukelast.ktoon/ktoon)](https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/versions)
 [![Build](https://img.shields.io/github/actions/workflow/status/lukelast/ktoon/gradle.yml?branch=main&label=Build)](https://github.com/lukelast/ktoon/actions/workflows/gradle.yml)
 [![Built with Kotlin 2.4.21](https://img.shields.io/badge/Built_with_Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
-![Java 21+ recommended](https://img.shields.io/badge/Java-21%2B_recommended-3572A5?logo=openjdk&logoColor=white)
 [![TOON spec 4.4.0](https://img.shields.io/badge/TOON_spec-4.4.0-6533df)](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -18,7 +17,7 @@ encode your existing `@Serializable` classes directly into TOON.
 ## Quick start
 
 Enable the [Kotlin serialization plugin](https://github.com/Kotlin/kotlinx.serialization#setup)
-and add ktoon from Maven Central to your `build.gradle.kts`. For JVM projects, we recommend Java 21 or newer.
+and add ktoon from Maven Central to your `build.gradle.kts`. JVM projects need Java 17 or newer.
 
 ```kotlin
 dependencies {

@@ -101,6 +101,14 @@ class CollectionEncodingTest {
         }
     }
 
+    @Serializable private data class Tagged(val id: Int, val tags: List<String>)
+
+    /** Declares an object with a list field but writes a string. */
+    private object TaggedAsString : KSerializer<Tagged> by serializer<Tagged>() {
+        override fun serialize(encoder: Encoder, value: Tagged) =
+            encoder.encodeString("item-${value.id}")
+    }
+
     private val toon = Ktoon.Default
     private val first = Row(10, 11)
     private val second = Row(20, 21)
@@ -137,6 +145,18 @@ class CollectionEncodingTest {
                 },
             )
         for (encode in rejected) assertFailsWith<KtoonEncodingException> { encode() }
+    }
+
+    @Test
+    fun `a primitive from an object serializer is rejected in a list-form array`() {
+        val error =
+            assertFailsWith<KtoonEncodingException> {
+                toon.encodeToString(ListSerializer(TaggedAsString), listOf(Tagged(1, emptyList())))
+            }
+        assertEquals(
+            "Cannot write a primitive value here: its serializer's descriptor declares an object",
+            error.message,
+        )
     }
 
     @Test
