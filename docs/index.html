@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ktoon — TOON for Kotlin Multiplatform</title>
+  <meta name="description" content="Encode Kotlin data classes as compact TOON for LLM prompts. Decode responses into typed objects or convert JSON both ways with kotlinx.serialization.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="13" rx="2"/>
+      <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  </svg>
+  <header class="wrap">
+    <a href="#top" class="brand"><img src="mark.svg" alt="" width="36" height="36">ktoon</a>
+    <a class="version" href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/6.0.0">v6.0.0</a>
+    <nav aria-label="Main">
+      <a href="#why">Why ktoon</a>
+      <a href="#start">Quick start</a>
+      <a href="https://toonformat.dev/">TOON guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <svg class="ribbons" viewBox="0 0 1440 540" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="left" x2="1" y2="0">
+            <stop stop-color="#4e83ff"/><stop offset=".53" stop-color="#7739ff"/><stop offset="1" stop-color="#cc65fa"/>
+          </linearGradient>
+          <linearGradient id="right" x2="1" y2="0">
+            <stop stop-color="#ff865a"/><stop offset=".48" stop-color="#fb508d"/><stop offset="1" stop-color="#944aff"/>
+          </linearGradient>
+        </defs>
+        <g stroke="url(#left)"></g>
+        <g stroke="url(#right)" transform="translate(1440 0) scale(-1 1)"></g>
+      </svg>
+      <div class="wrap">
+        <h1 id="title">TOON for Kotlin</h1>
+        <p class="lead">Encode data classes as compact TOON for LLM prompts. Decode replies into Kotlin types with kotlinx.serialization.</p>
+        <div class="actions">
+          <a class="button primary" href="#start">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="button" href="https://github.com/lukelast/ktoon">
+            <svg class="github" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+            </svg>
+            View on GitHub
+          </a>
+        </div>
+
+        <div class="example console">
+          <div class="source">
+            <div class="toolbar">
+              <button type="button" aria-pressed="true" aria-controls="kotlin" disabled><span class="kotlin-icon"></span>Kotlin</button>
+              <button type="button" aria-pressed="false" aria-controls="json" hidden>JSON</button>
+              <button class="copy" type="button" aria-label="Copy input" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <pre id="kotlin"><code><b>val</b> users = <i>listOf</i>(
+    User(<em>1</em>, <span class="string">"Ada"</span>, <span class="string">"admin"</span>),
+    User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>),
+    User(<em>3</em>, <span class="string">"Kai"</span>, <span class="string">"viewer"</span>),
+    User(<em>4</em>, <span class="string">"Mia"</span>, <span class="string">"editor"</span>)
+)
+
+Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
+            <pre id="json" aria-hidden="true"><code>[
+  {"id":<em>1</em>,"name":<span class="string">"Ada"</span>,"role":<span class="string">"admin"</span>},
+  {"id":<em>2</em>,"name":<span class="string">"Lin"</span>,"role":<span class="string">"editor"</span>},
+  {"id":<em>3</em>,"name":<span class="string">"Kai"</span>,"role":<span class="string">"viewer"</span>},
+  {"id":<em>4</em>,"name":<span class="string">"Mia"</span>,"role":<span class="string">"editor"</span>}
+]</code></pre>
+          </div>
+          <div class="result">
+            <div class="direction"><svg aria-hidden="true"><use href="#arrow"/></svg></div>
+            <div class="toolbar">
+              <svg class="table-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20m-13 0v10m6-10v10"/></svg>
+              TOON
+              <button class="copy" type="button" aria-label="Copy TOON" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <pre><code>[<em>4</em>]{<i>id</i>,<i>name</i>,<i>role</i>}:
+  <em>1</em>,<span class="string">Ada</span>,<span class="string">admin</span>
+  <em>2</em>,<span class="string">Lin</span>,<span class="string">editor</span>
+  <em>3</em>,<span class="string">Kai</span>,<span class="string">viewer</span>
+  <em>4</em>,<span class="string">Mia</span>,<span class="string">editor</span></code></pre>
+            <p class="size"><strong>77 characters</strong> vs. 152 in minified JSON</p>
+          </div>
+        </div>
+        <p class="caption">TOON writes field names once for the whole table, so repeated records can use fewer tokens.</p>
+      </div>
+    </section>
+
+    <section class="wrap why" id="why" aria-labelledby="why-title">
+      <h2 id="why-title">Why ktoon?</h2>
+      <div class="features">
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 4H8q-3 0-3 4v5l-3 3 3 3v5q0 4 3 4h2M22 4h2q3 0 3 4v5l3 3-3 3v5q0 4-3 4h-2M11 12h10l-3-3m3 11H11l3 3"/></svg>
+          <h3>Keep your data classes</h3>
+          <p>Encode and decode <code>@Serializable</code> types directly, without building maps or passing through JSON. Already have JSON? Convert it both ways without a schema.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m2 10 14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>
+          <h3>Kotlin Multiplatform</h3>
+          <p>Share one serializer across JVM, Android, iOS, JavaScript, Wasm and desktop. Beyond the Kotlin standard library, ktoon depends only on kotlinx.serialization.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2C12 5 8 6 4 7v8c0 7 6 12 12 15 6-3 12-8 12-15V7c-4-1-8-2-12-5Z"/><path d="m10 16 4 4 8-9"/></svg>
+          <h3>Catch malformed input</h3>
+          <p>Strict decoding catches missing rows and mismatched column counts by default. The <a href="https://github.com/lukelast/ktoon/tree/main/ktoon/src/jvmTest/kotlin/com/lukelast/ktoon/fixtures">test suite</a> checks encoding and decoding against the official TOON fixtures.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="start" aria-labelledby="start-title">
+      <div class="wrap quick">
+        <div>
+          <h2 id="start-title">Quick start</h2>
+          <p>Enable the <a href="https://github.com/Kotlin/kotlinx.serialization#setup">Kotlin serialization plugin</a> and add ktoon from <a href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon">Maven Central</a> to your Gradle dependencies. For Multiplatform, use <code>commonMain.dependencies</code>.</p>
+          <p>On the JVM, use Java 17 or newer.</p>
+          <a href="https://github.com/lukelast/ktoon/tree/main/demo-kmp">Explore the Multiplatform demo <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <div class="snippets">
+          <div class="console">
+            <div class="toolbar">build.gradle.kts
+              <button type="button" class="copy" aria-label="Copy dependency" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <pre><code>implementation(<wbr><span class="string">"com.lukelast.ktoon:ktoon:6.0.0"</span>)</code></pre>
+          </div>
+          <div class="console">
+            <div class="toolbar">Main.kt
+              <button type="button" class="copy" aria-label="Copy Kotlin program" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <pre><code><b>import</b> com.lukelast.ktoon.Ktoon
+<b>import</b> kotlinx.serialization.Serializable
+
+<em>@Serializable</em>
+<b>data class</b> User(
+    <b>val</b> id: Int,
+    <b>val</b> name: String,
+    <b>val</b> role: String
+)
+
+<b>fun</b> <i>main</i>() {
+    <b>val</b> users = <i>listOf</i>(
+        User(<em>1</em>, <span class="string">"Ada"</span>, <span class="string">"admin"</span>),
+        User(<em>2</em>, <span class="string">"Lin"</span>, <span class="string">"editor"</span>),
+        User(<em>3</em>, <span class="string">"Kai"</span>, <span class="string">"viewer"</span>),
+        User(<em>4</em>, <span class="string">"Mia"</span>, <span class="string">"editor"</span>)
+    )
+    <b>val</b> format = Ktoon.Default
+    <b>val</b> toon = format.<i>encodeToString</i>(users)
+    <i>println</i>(toon)
+
+    <b>val</b> decoded: List&lt;User&gt; =
+        format.<i>decodeFromString</i>(toon)
+    <i>check</i>(decoded == users)
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="mark.svg" alt="" width="26" height="26">ktoon</a>
+    <a href="https://github.com/lukelast/ktoon/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/toon-format/spec">TOON specification</a>
+    <a href="https://github.com/lukelast/ktoon">GitHub</a>
+  </footer>
+  <div role="status" class="status"></div>
+</body>
+</html>

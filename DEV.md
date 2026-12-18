@@ -63,3 +63,9 @@ java -jar benchmark/build/benchmarks/main/jars/benchmark-main-jmh-JMH.jar String
 ## Publishing
 
 - `./gradlew :ktoon:publishToMavenLocal` — publish to local Maven repository
+
+## GitHub Pages
+
+Open [docs/index.html](docs/index.html) locally to preview the site. It has no build step.
+In **Settings → Pages**, select **Deploy from a branch**, then **main** and **/docs**.
+After a release reaches Maven Central, update the version link and Gradle snippet in `docs/index.html`.
