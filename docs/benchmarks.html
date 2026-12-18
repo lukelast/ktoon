@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JVM encoding benchmark — ktoon</title>
+  <meta name="description" content="Compare four TOON encoders and a JSON baseline on the same Kotlin data. See timings, error margins and how to reproduce the run.">
+  <link rel="canonical" href="https://lukelast.github.io/ktoon/benchmarks.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ktoon">
+  <meta property="og:title" content="JVM encoding benchmark — ktoon">
+  <meta property="og:description" content="Compare four TOON encoders and a JSON baseline on the same Kotlin data. See timings, error margins and how to reproduce the run.">
+  <meta property="og:url" content="https://lukelast.github.io/ktoon/benchmarks.html">
+  <meta property="og:image" content="https://lukelast.github.io/ktoon/social.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ktoon encodes two Kotlin User objects as a TOON table with a single header.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="JVM encoding benchmark — ktoon">
+  <meta name="twitter:description" content="Compare four TOON encoders and a JSON baseline on the same Kotlin data. See timings, error margins and how to reproduce the run.">
+  <meta name="twitter:image" content="https://lukelast.github.io/ktoon/social.png">
+  <meta name="twitter:image:alt" content="ktoon encodes two Kotlin User objects as a TOON table with a single header.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="benchmarks.css">
+</head>
+<body class="benchmarks">
+  <header class="wrap">
+    <a class="brand" href="index.html"><img src="mark.svg" alt="" width="36" height="36">ktoon</a>
+    <a href="#reproduce">Run the benchmark</a>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>JVM encoding benchmark</h1>
+      <p class="lead">ktoon encoded a nested object with 200 rows in 25.7 µs on average, the fastest of the four TOON encoders tested.</p>
+    </div>
+
+    <div class="console results">
+      <table aria-label="Average encoding time in microseconds per operation" aria-describedby="metric" style="--max: 465.273">
+        <thead>
+          <tr>
+            <th scope="col">Encoder</th>
+            <th scope="col" class="version-label">Version</th>
+            <th class="plot" aria-hidden="true">Shorter is faster</th>
+            <th scope="col" class="value">Mean ± error (µs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="winner">
+            <th scope="row">ktoon</th>
+            <td class="version-label">0e310d3</td>
+            <td class="plot" aria-hidden="true"><span class="bar" style="--mean: 25.712"></span></td>
+            <td class="value">25.712 ± 2.949</td>
+          </tr>
+          <tr>
+            <th scope="row">json-io</th>
+            <td class="version-label">4.119.0</td>
+            <td class="plot" aria-hidden="true"><span class="bar" style="--mean: 34.429"></span></td>
+            <td class="value">34.429 ± 4.400</td>
+          </tr>
+          <tr class="reference">
+            <th scope="row">kotlinx JSON</th>
+            <td class="version-label">1.13.0</td>
+            <td class="plot" aria-hidden="true"><span class="bar" style="--mean: 37.266"></span></td>
+            <td class="value">37.266 ± 2.728</td>
+          </tr>
+          <tr>
+            <th scope="row">JToon</th>
+            <td class="version-label">3.0.2</td>
+            <td class="plot" aria-hidden="true"><span class="bar" style="--mean: 121.677"></span></td>
+            <td class="value">121.677 ± 15.787</td>
+          </tr>
+          <tr>
+            <th scope="row">Kotlin-TOON</th>
+            <td class="version-label">1.0.1</td>
+            <td class="plot" aria-hidden="true"><span class="bar" style="--mean: 465.273"></span></td>
+            <td class="value">465.273 ± 50.766</td>
+          </tr>
+        </tbody>
+      </table>
+      <p id="metric">Time per encode with 99.9% confidence intervals. The kotlinx JSON row is a baseline for encoding the same data as JSON.</p>
+    </div>
+
+    <div class="method">
+      <section>
+        <h2>What we measured</h2>
+        <p>Each encoder turns the same data into a string. The input contains a nested object, two 200-item lists and 200 rows with an ID, a flag, a name and a value. A fixed seed keeps the data consistent.</p>
+        <p>Before timing, the <a href="https://github.com/lukelast/ktoon/blob/0e310d3bf71e3b05e9a46fde4adb128b5ca5229c/benchmark/src/main/kotlin/com/lukelast/ktoon/ComparisonBenchmark.kt">benchmark</a> decodes each output and checks it against the original. Kotlin-TOON receives a prebuilt map. All other encoders receive Kotlin data classes.</p>
+      </section>
+      <section>
+        <h2>Run details</h2>
+        <dl>
+          <div><dt>Date</dt><dd>December 17, 2026</dd></div>
+          <div><dt>ktoon</dt><dd>Development build <a href="https://github.com/lukelast/ktoon/commit/0e310d3bf71e3b05e9a46fde4adb128b5ca5229c">0e310d3</a></dd></div>
+          <div><dt>System</dt><dd>AMD Ryzen 9 7900X, Windows 11 Pro</dd></div>
+          <div><dt>Runtime</dt><dd>Temurin 25.0.3, Kotlin 2.4.21</dd></div>
+          <div><dt>Harness</dt><dd>JMH 1.37, one thread, three JVM forks per encoder</dd></div>
+          <div><dt>Per fork</dt><dd>Four 1-second warmups, then five 1-second measurements</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="reproduce" id="reproduce">
+      <h2>Run the benchmark</h2>
+      <p>Check out the <a href="https://github.com/lukelast/ktoon/tree/0e310d3bf71e3b05e9a46fde4adb128b5ca5229c">tested revision</a> and run this command from the project root with JDK 25.</p>
+      <pre class="console"><code>./gradlew :benchmark:compareBenchmark</code></pre>
+      <p>Gradle saves each report under <code>benchmark/<wbr>build/<wbr>reports/<wbr>benchmarks/<wbr>compare/</code>.
+        <a href="benchmark-results.json" download>Download the JMH results (JSON)</a></p>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span class="brand"><img src="mark.svg" alt="" width="26" height="26">ktoon</span>
+    <a href="https://github.com/lukelast/ktoon/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/lukelast/ktoon">GitHub</a>
+  </footer>
+</body>
+</html>

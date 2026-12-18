@@ -43,14 +43,10 @@ Find JSON reports under `benchmark/build/reports/benchmarks/`.
 
 ### Encoding performance
 
-In the December 17, 2026 run on OpenJDK 25.0.3, the ktoon development build averaged
-23.6 µs per encode. The other TOON encoders averaged 29.3 µs for json-io 4.119.0,
-110 µs for JToon 3.0.2 and 414 µs for Kotlin-TOON 1.0.1.
-
-The [benchmark](benchmark/src/main/kotlin/com/lukelast/ktoon/ComparisonBenchmark.kt)
-uses a nested object with 200 rows and two 200-item lists. It checks that each result
-decodes to the original data before timing. Kotlin-TOON gets a prebuilt map.
-Run `./gradlew :benchmark:compareBenchmark` to compare on your machine.
+The [JVM benchmark page](https://lukelast.github.io/ktoon/benchmarks.html) includes the
+measured build, setup and results. To refresh it, run `./gradlew :benchmark:compareBenchmark`
+from a clean revision. Copy the completed JMH report to `docs/benchmark-results.json` and
+update the timings, bar values, versions and run details in `docs/benchmarks.html`.
 
 ### Running individual benchmarks
 

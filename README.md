@@ -77,7 +77,7 @@ val user = Ktoon.Default.decodeToonToJson(toon)
 
 - **Kotlin Multiplatform.** Share code across JVM, Android, JavaScript, WebAssembly, iOS, macOS, Linux and Windows.
 - **Minimal dependencies.** Beyond the Kotlin standard library, ktoon depends only on `kotlinx.serialization`.
-- **Fast encoding.** See how the development build handles nested objects, lists and tables in the [JVM benchmark](DEV.md#encoding-performance).
+- **Fast encoding.** See how the development build handles nested objects, lists and tables in the [JVM benchmark](https://lukelast.github.io/ktoon/benchmarks.html).
 - **Configurable output.** Choose commas, tabs or pipes, adjust indentation and control whether to include default values.
 
 ## Other installation options
