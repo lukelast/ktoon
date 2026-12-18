@@ -54,7 +54,7 @@ svg:not(.ribbons) {
   vertical-align: middle;
 }
 .wrap { width: min(1112px, 100% - 2 * var(--gutter)); margin-inline: auto; }
-header, nav, .brand, footer, .actions, .button, .toolbar, .toolbar button {
+header, .brand, footer, .actions, .button, .toolbar, .toolbar button {
   display: flex;
   align-items: center;
 }
@@ -76,13 +76,12 @@ header {
   font-size: .8rem;
   font-weight: 750;
 }
-nav, footer {
+footer {
   gap: clamp(20px, 3vw, 42px);
   font-size: .93rem;
   font-weight: 680;
 }
-nav { margin-left: auto; }
-nav svg:not(.ribbons), .quick a svg:not(.ribbons) {
+.caption svg:not(.ribbons), .quick a svg:not(.ribbons) {
   width: .95em;
   height: .95em;
   vertical-align: -.06em;
@@ -251,6 +250,7 @@ code .string { color: #93e6c1; }
 }
 .size strong { color: #a5ebd0; }
 .caption { margin: 28px auto 0; font-size: .95rem; text-wrap: balance; }
+.caption a { white-space: nowrap; }
 
 h2 { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.2; letter-spacing: -.055em; font-weight: 800; }
 .why { padding: 58px 0 100px; }
@@ -259,12 +259,12 @@ h2 { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.2; letter-spacing: -.05
 .features { grid-template-columns: repeat(3, 1fr); margin-top: 48px; }
 .features svg:not(.ribbons) { width: 34px; height: 34px; color: var(--violet); }
 h3 { font-size: 1.32rem; letter-spacing: -.035em; margin: 14px 0 8px; font-weight: 780; }
-.features a, .quick a {
+.caption a, .features a, .quick a {
   color: #5831c5;
   font-weight: 700;
   text-underline-offset: .2em;
 }
-.features a:hover, .quick a:hover { text-decoration: underline; }
+.caption a:hover, .features a:hover, .quick a:hover { text-decoration: underline; }
 #start { background: #f6f5fc; padding: 88px 0; }
 .quick { grid-template-columns: 1fr 1.85fr; }
 .quick p { margin: 20px 0; }
@@ -305,9 +305,6 @@ footer .brand { margin-right: auto; font-size: 1.35rem; color: var(--ink); }
   header { height: 70px; gap: 8px; }
   .brand { font-size: 1.4rem; gap: 5px; }
   .brand img { width: 28px; height: 28px; }
-  nav, footer { gap: 16px; font-size: .82rem; }
-  nav a[href="#start"] { display: none; }
-  .version { display: none; }
   .hero { padding-top: 36px; }
   h1 { font-size: 11.65vw; }
   .lead { font-size: 1rem; margin-top: 18px; }
@@ -322,7 +319,7 @@ footer .brand { margin-right: auto; font-size: 1.35rem; color: var(--ink); }
   .size { padding-bottom: 20px; font-size: .8rem; }
   .caption { font-size: .9rem; }
   .features { margin-top: 32px; }
-  footer { padding: 30px 0; justify-content: space-between; gap: 12px; }
+  footer { padding: 30px 0; justify-content: space-between; gap: 12px; font-size: .82rem; }
   footer .brand { width: 100%; }
 }
 @media (max-width: 370px) {

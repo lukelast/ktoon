@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
-<body id="top">
+<body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24">
@@ -19,13 +19,8 @@
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   </svg>
   <header class="wrap">
-    <a href="#top" class="brand"><img src="mark.svg" alt="" width="36" height="36">ktoon</a>
-    <a class="version" href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/6.0.0">v6.0.0</a>
-    <nav aria-label="Main">
-      <a href="#why">Why ktoon</a>
-      <a href="#start">Quick start</a>
-      <a href="https://toonformat.dev/">TOON guide <svg aria-hidden="true"><use href="#external"/></svg></a>
-    </nav>
+    <span class="brand"><img src="mark.svg" alt="" width="36" height="36">ktoon</span>
+    <a class="version" href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/6.0.0" aria-label="ktoon v6.0.0 on Maven Central">v6.0.0</a>
   </header>
 
   <main>
@@ -92,7 +87,10 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
             <p class="size"><strong>77 characters</strong> vs. 152 in minified JSON</p>
           </div>
         </div>
-        <p class="caption">TOON writes field names once for the whole table, so repeated records can use fewer tokens.</p>
+        <p class="caption">
+          TOON writes field names once for the whole table, so repeated records can use fewer tokens.
+          <a href="https://toonformat.dev/">TOON guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </p>
       </div>
     </section>
 
@@ -110,9 +108,9 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
           <p>Share one serializer across JVM, Android, iOS, JavaScript, Wasm and desktop. Beyond the Kotlin standard library, ktoon depends only on kotlinx.serialization.</p>
         </div>
         <div>
-          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2C12 5 8 6 4 7v8c0 7 6 12 12 15 6-3 12-8 12-15V7c-4-1-8-2-12-5Z"/><path d="m10 16 4 4 8-9"/></svg>
-          <h3>Catch malformed input</h3>
-          <p>Strict decoding catches missing rows and mismatched column counts by default. The <a href="https://github.com/lukelast/ktoon/tree/main/ktoon/src/jvmTest/kotlin/com/lukelast/ktoon/fixtures">test suite</a> checks encoding and decoding against the official TOON fixtures.</p>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25a14 14 0 1 1 24 0H4ZM16 4v4M6 8l3 3M2 18h4m20 0h4M17.5 16.5 25 9"/><circle cx="16" cy="18" r="2.2"/></svg>
+          <h3>Best-in-class performance</h3>
+          <p>ktoon’s development build was the fastest to encode a mix of nested objects, lists and tabular data in our <a href="https://github.com/lukelast/ktoon/blob/main/DEV.md#encoding-performance">JVM benchmark</a>.</p>
         </div>
       </div>
     </section>
@@ -121,8 +119,9 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
       <div class="wrap quick">
         <div>
           <h2 id="start-title">Quick start</h2>
-          <p>Enable the <a href="https://github.com/Kotlin/kotlinx.serialization#setup">Kotlin serialization plugin</a> and add ktoon from <a href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon">Maven Central</a> to your Gradle dependencies. For Multiplatform, use <code>commonMain.dependencies</code>.</p>
-          <p>On the JVM, use Java 17 or newer.</p>
+          <p>Enable the <a href="https://github.com/Kotlin/kotlinx.serialization#setup">Kotlin serialization plugin</a> and add ktoon to your Gradle dependencies. For Multiplatform, use <code>commonMain.dependencies</code>.</p>
+          <p><a href="https://central.sonatype.com/artifact/com.lukelast.ktoon/ktoon/versions">View all versions on Maven Central <svg aria-hidden="true"><use href="#external"/></svg></a></p>
+          <p>For JVM projects, we recommend Java 21 or newer.</p>
           <a href="https://github.com/lukelast/ktoon/tree/main/demo-kmp">Explore the Multiplatform demo <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div class="snippets">
@@ -167,10 +166,9 @@ Ktoon.Default.<i>encodeToString</i>(users)</code></pre>
     </section>
   </main>
   <footer class="wrap">
-    <a class="brand" href="#top"><img src="mark.svg" alt="" width="26" height="26">ktoon</a>
+    <span class="brand"><img src="mark.svg" alt="" width="26" height="26">ktoon</span>
     <a href="https://github.com/lukelast/ktoon/blob/main/LICENSE">MIT license</a>
     <a href="https://github.com/toon-format/spec">TOON specification</a>
-    <a href="https://github.com/lukelast/ktoon">GitHub</a>
   </footer>
   <div role="status" class="status"></div>
 </body>
